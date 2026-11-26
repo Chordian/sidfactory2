@@ -23,6 +23,7 @@ namespace Emulation
 			int m_SIDNumber;		// 1 based, as numbered by the board
 			int m_Type;				// 0 unknown, 1 none, 2 MOS8580, 3 MOS6581, 4 FMopl
 			bool m_Selected;
+			int m_ChipType = -1;	// Chip type of the socket, -1 unknown
 		};
 
 		enum class Event : int
