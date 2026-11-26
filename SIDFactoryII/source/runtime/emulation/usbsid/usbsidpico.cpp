@@ -83,6 +83,18 @@ namespace Emulation
 
 			return serials;
 		}
+
+		// Chip type of the socket that holds a SID, -1 if unknown
+		int SocketChipType(USBSID_Manager& inManager, const USBSID_Manager::LogicalSlot& inSlot)
+		{
+			if (inSlot.socket == 0)
+				return -1;
+
+			// A copy, the driver reads the configuration through a non-const pointer
+			USBSID_Manager::BoardInfo info = inManager.Boards()[inSlot.board_index];
+
+			return inManager.Board(inSlot.board_index)->USBSID_GetSocketChipType(inSlot.socket, info.socketconfig);
+		}
 	}
 
 
@@ -271,7 +283,7 @@ namespace Emulation
 								selected |= board_in_use && target.m_LogicalSID == static_cast<int>(i);
 						}
 
-						sids.push_back({ serial, slot.board_index + 1, slot.local_slot + 1, slot.sid_type, selected });
+						sids.push_back({ serial, slot.board_index + 1, slot.local_slot + 1, slot.sid_type, selected, SocketChipType(*m_Manager, slot) });
 					}
 				}
 
@@ -306,7 +318,7 @@ namespace Emulation
 				for (const Target& target : m_Targets)
 					selected |= target.m_LogicalSID == static_cast<int>(i);
 
-				sids.push_back({ boards[slot.board_index].serial, slot.board_index + 1, slot.local_slot + 1, slot.sid_type, selected });
+				sids.push_back({ boards[slot.board_index].serial, slot.board_index + 1, slot.local_slot + 1, slot.sid_type, selected, SocketChipType(*m_Manager, slot) });
 			}
 		}
 
@@ -349,9 +361,11 @@ namespace Emulation
 
 	std::string USBSid::DescribeSID(const SIDInfo& inSID)
 	{
-		static const char* sid_type_names[] = { "unknown", "none", "8580", "6581", "FMopl" };
+		std::string type_name = USBSID_NS::USBSID_Class::USBSID_SIDTypeName(inSID.m_Type);
 
-		const std::string type_name = inSID.m_Type >= 0 && inSID.m_Type <= 4 ? sid_type_names[inSID.m_Type] : "unknown";
+		if (inSID.m_ChipType >= 0)
+			type_name = std::string(USBSID_NS::USBSID_Class::USBSID_ChipTypeName(inSID.m_ChipType)) + " " + type_name;
+
 		const std::string serial = inSID.m_BoardSerial.empty() ? "no serial" : inSID.m_BoardSerial;
 
 		return "Board " + std::to_string(inSID.m_BoardNumber) + " [" + serial + "] SID " + std::to_string(inSID.m_SIDNumber) + " (" + type_name + ")";
