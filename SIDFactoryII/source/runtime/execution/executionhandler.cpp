@@ -206,11 +206,16 @@ namespace Emulation
 		if (device != OutputDevice::USBSID && m_USBSID != nullptr)
 			m_USBSID->SetActive(false);
 
+		// Order the switch against frame capture, board open and silence stay unlocked
+		Lock();
+
 		m_OutputDevice = device;
 
 		// mute/unmute ASID depending on its selection
 		if (m_ASID != nullptr && m_ASID->isPortOpen())
 			m_ASID->SetMuted(m_OutputDevice != OutputDevice::ASID);
+
+		Unlock();
 
 		Utility::Logging::instance().Info("OutputDevice set to %s",
 			m_OutputDevice == OutputDevice::ASID ? "ASID" : (m_OutputDevice == OutputDevice::USBSID ? "USBSID" : "RESID"));
