@@ -1,4 +1,4 @@
-name: Build linux binaries
+name: Build linux binaries (JACK)
 on:
   push:
     branches:
@@ -9,7 +9,6 @@ on:
   workflow_dispatch:
     branches:
       - master
-      - linux-alsa-build
     paths-ignore:
       - 'README.md'
       - 'tools/**'
@@ -26,5 +25,5 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SIDFactoryII-linux
+          name: SIDFactoryII-linux-jack
           path: ./artifacts/
