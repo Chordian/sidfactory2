@@ -135,6 +135,9 @@ namespace Editor
 
 		int m_MinimumClientWidth;
 
+		// Last count asked of audio stream, a refused count is not retried on every update
+		unsigned int m_RequestedChannelCount;
+
 		int m_ColorSchemeCount;
 		int m_SelectedColorScheme;
 

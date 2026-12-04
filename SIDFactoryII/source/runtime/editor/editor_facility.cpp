@@ -82,6 +82,7 @@ namespace Editor
 		, m_IsFullScreen(false)
 		, m_ClientWidthFollowsDriver(false)
 		, m_MinimumClientWidth(inViewport->GetClientWidth())
+		, m_RequestedChannelCount(1)
 		, m_SelectedColorScheme(0)
 		, m_ScreenAfterResize(nullptr)
 		, m_LoadFailure(LoadFailure::None)
@@ -386,8 +387,11 @@ namespace Editor
 		// Stereo output while a SID is panned left or right, mono otherwise
 		const unsigned int wanted_channel_count = m_ExecutionHandler->GetWantedChannelCount();
 
-		if (wanted_channel_count != m_AudioStream->GetChannelCount())
+		if (wanted_channel_count != m_RequestedChannelCount)
+		{
+			m_RequestedChannelCount = wanted_channel_count;
 			m_AudioStream->SetChannelCount(wanted_channel_count);
+		}
 
 		// Handle overlay flip
 		UpdateOverlayEnableDisable();
