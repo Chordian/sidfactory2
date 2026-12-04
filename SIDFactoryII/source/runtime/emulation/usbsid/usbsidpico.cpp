@@ -58,6 +58,9 @@ namespace Emulation
 			0x15, 0x16, 0x17
 		};
 
+		// Control registers of voice 1 to 3
+		const unsigned char GATE_OFF_REGISTERS[] = { 0x04, 0x0b, 0x12 };
+
 		std::vector<std::string> SplitSerials(const std::string& inList)
 		{
 			std::vector<std::string> serials;
@@ -623,8 +626,20 @@ namespace Emulation
 			if (state.m_Pending.empty())
 				continue;
 
+			// Writes dropped during a stall may include a gate off: clear every gate of the board first
+			size_t gate_off_bytes = 0;
+
+			if (state.m_Stalled)
+			{
+				for (const Target& target : m_Targets)
+				{
+					if (target.m_Board == static_cast<int>(board))
+						gate_off_bytes += sizeof(GATE_OFF_REGISTERS) * 4;
+				}
+			}
+
 			// The driver ring has no overflow guard, drop instead of overwriting unsent data
-			if (m_Manager->RingFreeBytes(state.m_LogicalSID) < static_cast<int>(state.m_Pending.size()) + RING_LOW_WATER)
+			if (m_Manager->RingFreeBytes(state.m_LogicalSID) < static_cast<int>(state.m_Pending.size() + gate_off_bytes) + RING_LOW_WATER)
 			{
 				if (!state.m_Stalled)
 					Logging::instance().Warning("USBSID-Pico: board %d stopped accepting writes, dropping writes", static_cast<int>(board));
@@ -634,6 +649,32 @@ namespace Emulation
 			}
 			else
 			{
+				if (state.m_Stalled)
+				{
+					// Gates go off on arrival, the frame keeps its lead wait
+					std::vector<uint8_t> gate_off;
+					gate_off.reserve(gate_off_bytes + state.m_Pending.size());
+
+					for (const Target& target : m_Targets)
+					{
+						if (target.m_Board != static_cast<int>(board))
+							continue;
+
+						for (const unsigned char sid_register : GATE_OFF_REGISTERS)
+						{
+							gate_off.push_back(static_cast<uint8_t>(target.m_RegisterBase + sid_register));
+							gate_off.push_back(0);
+							gate_off.push_back(0);
+							gate_off.push_back(0);
+						}
+					}
+
+					gate_off.insert(gate_off.end(), state.m_Pending.begin(), state.m_Pending.end());
+					state.m_Pending.swap(gate_off);
+
+					Logging::instance().Info("USBSID-Pico: board %d accepts writes again", static_cast<int>(board));
+				}
+
 				state.m_Stalled = false;
 				state.m_LastBatchSize = state.m_Pending.size();
 				m_Manager->WriteRingCycledN(state.m_LogicalSID, state.m_Pending.data(), static_cast<int>(state.m_Pending.size() / 4));
