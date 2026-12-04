@@ -505,7 +505,7 @@ namespace Emulation
 			QueueSilence();
 		}
 
-		// One flush sends a single packet, repeat until the ring is empty
+		// One flush sends a single packet, repeat until every ring is empty
 		for (int i = 0; i < 4; ++i)
 		{
 			{
@@ -513,6 +513,15 @@ namespace Emulation
 				m_Manager->FlushAll();
 			}
 			std::this_thread::sleep_for(std::chrono::milliseconds(2));
+
+			std::lock_guard<std::mutex> lock(m_Mutex);
+			bool rings_empty = true;
+
+			for (const BoardState& state : m_BoardStates)
+				rings_empty &= m_Manager->RingFreeBytes(state.m_LogicalSID) >= state.m_RingCapacity;
+
+			if (rings_empty)
+				break;
 		}
 	}
 
