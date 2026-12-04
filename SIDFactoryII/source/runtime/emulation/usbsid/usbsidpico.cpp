@@ -544,8 +544,9 @@ namespace Emulation
 
 		// A large audio buffer calls less often and needs more frames per call
 		const double period_frames = inCallbackPeriod > 0.0 ? inCallbackPeriod * clock_rate / inCyclesInFrame : 0.0;
-		const unsigned int max_frames = std::max(PACE_MIN_CAP_FRAMES, static_cast<unsigned int>(std::ceil(period_frames)) + 1);
-		const double restart_frames = std::max(PACE_RESTART_FRAMES, 2.0 * max_frames);
+		// Parentheses block the max macro of windows.h
+		const unsigned int max_frames = (std::max)(PACE_MIN_CAP_FRAMES, static_cast<unsigned int>(std::ceil(period_frames)) + 1);
+		const double restart_frames = (std::max)(PACE_RESTART_FRAMES, 2.0 * max_frames);
 
 		if (!m_PaceRunning)
 		{
