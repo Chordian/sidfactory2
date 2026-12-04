@@ -62,9 +62,12 @@ namespace Utility
 			return version_5 && inString.empty() ? std::string("<?>") : inString;
 		};
 
-		CopyString(v5_string(inTitle), m_Header.m_Title);
-		CopyString(v5_string(inAuthor), m_Header.m_Author);
-		CopyString(v5_string(inCopyright), m_Header.m_Copyright);
+		// Version 5 fields need a terminating null byte, older versions may fill all 32 bytes
+		const size_t max_string_length = version_5 ? 0x1f : 0x20;
+
+		CopyString(v5_string(inTitle), m_Header.m_Title, max_string_length);
+		CopyString(v5_string(inAuthor), m_Header.m_Author, max_string_length);
+		CopyString(v5_string(inCopyright), m_Header.m_Copyright, max_string_length);
 
 		unsigned short flags = (in6581 ? 0x10 : 0x20) | (inPAL ? 0x04 : 0x08);
 
@@ -155,12 +158,12 @@ namespace Utility
 	}
 
 
-	void PSIDFile::CopyString(const std::string& inString, char* outCharArray)
+	void PSIDFile::CopyString(const std::string& inString, char* outCharArray, const size_t inMaxLength)
 	{
 		const char* string = inString.c_str();
 		size_t string_length = inString.length();
 
 		for (size_t i = 0; i < 0x20; ++i)
-			outCharArray[i] = i < string_length ? string[i] : 0;
+			outCharArray[i] = i < string_length && i < inMaxLength ? string[i] : 0;
 	}
 }
