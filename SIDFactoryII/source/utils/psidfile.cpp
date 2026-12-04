@@ -142,7 +142,7 @@ namespace Utility
 
 	PSIDFile::~PSIDFile()
 	{
-		delete m_Data;
+		delete[] m_Data;
 	}
 
 
