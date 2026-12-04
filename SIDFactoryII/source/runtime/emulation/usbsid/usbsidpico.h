@@ -67,8 +67,9 @@ namespace Emulation
 		// Zero all SID registers
 		void Silence();
 
-		// Number of frames to feed to keep up with the wall clock
-		unsigned int FramesDue(unsigned int inCyclesInFrame);
+		// Number of frames to feed to keep up with the wall clock.
+		// inCallbackPeriod: audio callback period in seconds, sets most frames per call
+		unsigned int FramesDue(unsigned int inCyclesInFrame, double inCallbackPeriod);
 
 		// Frame feed, cycles count from the start of the frame
 		void BeginFrame();

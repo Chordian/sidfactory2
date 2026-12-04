@@ -5,6 +5,8 @@
 #include "utils/global.h"
 #include "utils/logging.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <thread>
 
@@ -27,8 +29,9 @@ namespace Emulation
 		// Waits above this are shortened while the board lags
 		const uint64_t CATCH_UP_MIN_WAIT = 4096;
 
-		// Frames fed in one call at most, a longer stall restarts the pacing
-		const unsigned int PACE_MAX_FRAMES = 3;
+		// Frames fed in one call at most: one callback period plus one, never below this
+		const unsigned int PACE_MIN_CAP_FRAMES = 3;
+		// Lag that restarts pacing, at least twice the cap
 		const double PACE_RESTART_FRAMES = 8.0;
 
 		// Largest wait a cycled write carries
@@ -529,7 +532,7 @@ namespace Emulation
 	// Frame feed
 	//----------------------------------------------------------------------------------------------------------------
 
-	unsigned int USBSid::FramesDue(unsigned int inCyclesInFrame)
+	unsigned int USBSid::FramesDue(unsigned int inCyclesInFrame, double inCallbackPeriod)
 	{
 		if (!m_Active || inCyclesInFrame == 0)
 			return 0;
@@ -538,6 +541,11 @@ namespace Emulation
 
 		const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 		const double clock_rate = m_PAL ? EMULATION_CYCLES_PER_SECOND_PAL : EMULATION_CYCLES_PER_SECOND_NTSC;
+
+		// A large audio buffer calls less often and needs more frames per call
+		const double period_frames = inCallbackPeriod > 0.0 ? inCallbackPeriod * clock_rate / inCyclesInFrame : 0.0;
+		const unsigned int max_frames = std::max(PACE_MIN_CAP_FRAMES, static_cast<unsigned int>(std::ceil(period_frames)) + 1);
+		const double restart_frames = std::max(PACE_RESTART_FRAMES, 2.0 * max_frames);
 
 		if (!m_PaceRunning)
 		{
@@ -549,7 +557,7 @@ namespace Emulation
 		const double elapsed_cycles = std::chrono::duration<double>(now - m_PaceStart).count() * clock_rate;
 
 		// Too far behind to catch up: restart pacing and the board timeline
-		if (elapsed_cycles - m_PacedCycles > PACE_RESTART_FRAMES * inCyclesInFrame)
+		if (elapsed_cycles - m_PacedCycles > restart_frames * inCyclesInFrame)
 		{
 			m_PaceStart = now;
 			m_PacedCycles = 0.0;
@@ -563,7 +571,7 @@ namespace Emulation
 
 		unsigned int frames = 0;
 
-		while (m_PacedCycles <= elapsed_cycles && frames < PACE_MAX_FRAMES)
+		while (m_PacedCycles <= elapsed_cycles && frames < max_frames)
 		{
 			m_PacedCycles += inCyclesInFrame;
 			++frames;

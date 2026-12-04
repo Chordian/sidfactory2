@@ -235,7 +235,13 @@ namespace Emulation
 			// The board makes the sound: feed frames by the wall clock, not by sample demand
 			memset(inBuffer, 0, inByteCount);
 
-			const unsigned int frames_due = m_USBSID->FramesDue(m_CyclesPerFrame);
+			// Seconds of 16 bit audio this callback covers
+			const int sample_frequency = m_SIDProxy->GetSampleFrequency();
+			const double callback_period = sample_frequency > 0
+				? static_cast<double>((inByteCount >> 1) / m_OutputChannelCount) / sample_frequency
+				: 0.0;
+
+			const unsigned int frames_due = m_USBSID->FramesDue(m_CyclesPerFrame, callback_period);
 
 			for (unsigned int i = 0; i < frames_due; ++i)
 				CaptureNewFrame();
