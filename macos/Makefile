@@ -70,9 +70,10 @@ LINKER_FLAGS=\
 	-Wl,-rpath,@executable_path/../Frameworks \
 	-target $(TARGET)
 
-# Rule to compile .o from .cpp
+# Rule to compile .o from .cpp. -MMD writes a .d file beside each object, listing headers it
+# was built from: a changed header rebuilds every object that includes it
 %.o: %.cpp
-	$(CC) $(CC_FLAGS) -c $< -o $@
+	$(CC) $(CC_FLAGS) -MMD -MP -c $< -o $@
 
 # Rule to compile vendored libusb as C
 $(LIBUSB_ROOT)/%.o: $(LIBUSB_ROOT)/%.c
@@ -84,6 +85,10 @@ $(LIBUSB_ROOT)/%.o: $(LIBUSB_ROOT)/%.c
 
 # Determine all .o files to be built
 OBJ = $(SRC:.cpp=.o) $(SOURCE)/libraries/miniz/miniz.o $(LIBUSB_OBJ)
+
+# Header dependencies written by compiler. They define targets: keep executable as default goal
+.DEFAULT_GOAL := $(EXE)
+-include $(OBJ:.o=.d)
 
 # Compile executable
 $(EXE): $(OBJ) $(ARTIFACTS_FOLDER)
@@ -185,4 +190,5 @@ $(ARTIFACTS_FOLDER):
 .PHONY: clean
 clean:
 	rm ${OBJ} || true
+	rm -f $(OBJ:.o=.d)
 	rm -rf $(ARTIFACTS_FOLDER)

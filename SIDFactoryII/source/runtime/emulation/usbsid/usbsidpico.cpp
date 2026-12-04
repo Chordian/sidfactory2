@@ -5,6 +5,8 @@
 #include "utils/global.h"
 #include "utils/logging.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <thread>
 
@@ -27,8 +29,9 @@ namespace Emulation
 		// Waits above this are shortened while the board lags
 		const uint64_t CATCH_UP_MIN_WAIT = 4096;
 
-		// Frames fed in one call at most, a longer stall restarts the pacing
-		const unsigned int PACE_MAX_FRAMES = 3;
+		// Frames fed in one call at most: one callback period plus one, never below this
+		const unsigned int PACE_MIN_CAP_FRAMES = 3;
+		// Lag that restarts pacing, at least twice the cap
 		const double PACE_RESTART_FRAMES = 8.0;
 
 		// Largest wait a cycled write carries
@@ -57,6 +60,9 @@ namespace Emulation
 			0x0e, 0x0f, 0x10, 0x11, 0x13, 0x14,
 			0x15, 0x16, 0x17
 		};
+
+		// Control registers of voice 1 to 3
+		const unsigned char GATE_OFF_REGISTERS[] = { 0x04, 0x0b, 0x12 };
 
 		std::vector<std::string> SplitSerials(const std::string& inList)
 		{
@@ -502,7 +508,7 @@ namespace Emulation
 			QueueSilence();
 		}
 
-		// One flush sends a single packet, repeat until the ring is empty
+		// One flush sends a single packet, repeat until every ring is empty
 		for (int i = 0; i < 4; ++i)
 		{
 			{
@@ -510,6 +516,15 @@ namespace Emulation
 				m_Manager->FlushAll();
 			}
 			std::this_thread::sleep_for(std::chrono::milliseconds(2));
+
+			std::lock_guard<std::mutex> lock(m_Mutex);
+			bool rings_empty = true;
+
+			for (const BoardState& state : m_BoardStates)
+				rings_empty &= m_Manager->RingFreeBytes(state.m_LogicalSID) >= state.m_RingCapacity;
+
+			if (rings_empty)
+				break;
 		}
 	}
 
@@ -517,7 +532,7 @@ namespace Emulation
 	// Frame feed
 	//----------------------------------------------------------------------------------------------------------------
 
-	unsigned int USBSid::FramesDue(unsigned int inCyclesInFrame)
+	unsigned int USBSid::FramesDue(unsigned int inCyclesInFrame, double inCallbackPeriod)
 	{
 		if (!m_Active || inCyclesInFrame == 0)
 			return 0;
@@ -526,6 +541,12 @@ namespace Emulation
 
 		const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 		const double clock_rate = m_PAL ? EMULATION_CYCLES_PER_SECOND_PAL : EMULATION_CYCLES_PER_SECOND_NTSC;
+
+		// A large audio buffer calls less often and needs more frames per call
+		const double period_frames = inCallbackPeriod > 0.0 ? inCallbackPeriod * clock_rate / inCyclesInFrame : 0.0;
+		// Parentheses block the max macro of windows.h
+		const unsigned int max_frames = (std::max)(PACE_MIN_CAP_FRAMES, static_cast<unsigned int>(std::ceil(period_frames)) + 1);
+		const double restart_frames = (std::max)(PACE_RESTART_FRAMES, 2.0 * max_frames);
 
 		if (!m_PaceRunning)
 		{
@@ -537,7 +558,7 @@ namespace Emulation
 		const double elapsed_cycles = std::chrono::duration<double>(now - m_PaceStart).count() * clock_rate;
 
 		// Too far behind to catch up: restart pacing and the board timeline
-		if (elapsed_cycles - m_PacedCycles > PACE_RESTART_FRAMES * inCyclesInFrame)
+		if (elapsed_cycles - m_PacedCycles > restart_frames * inCyclesInFrame)
 		{
 			m_PaceStart = now;
 			m_PacedCycles = 0.0;
@@ -551,7 +572,7 @@ namespace Emulation
 
 		unsigned int frames = 0;
 
-		while (m_PacedCycles <= elapsed_cycles && frames < PACE_MAX_FRAMES)
+		while (m_PacedCycles <= elapsed_cycles && frames < max_frames)
 		{
 			m_PacedCycles += inCyclesInFrame;
 			++frames;
@@ -581,8 +602,8 @@ namespace Emulation
 		// More than two frames waiting in the driver ring: the board lags behind the timeline
 		for (BoardState& state : m_BoardStates)
 		{
-			const size_t ring_used = static_cast<size_t>(USBSID_NS::default_ring_size - 1 - m_Manager->RingFreeBytes(state.m_LogicalSID));
-			state.m_CatchUp = state.m_LastBatchSize > 0 && ring_used > 2 * state.m_LastBatchSize;
+			const int ring_used = state.m_RingCapacity - m_Manager->RingFreeBytes(state.m_LogicalSID);
+			state.m_CatchUp = state.m_LastBatchSize > 0 && ring_used > 0 && static_cast<size_t>(ring_used) > 2 * state.m_LastBatchSize;
 		}
 	}
 
@@ -623,8 +644,20 @@ namespace Emulation
 			if (state.m_Pending.empty())
 				continue;
 
+			// Writes dropped during a stall may include a gate off: clear every gate of the board first
+			size_t gate_off_bytes = 0;
+
+			if (state.m_Stalled)
+			{
+				for (const Target& target : m_Targets)
+				{
+					if (target.m_Board == static_cast<int>(board))
+						gate_off_bytes += sizeof(GATE_OFF_REGISTERS) * 4;
+				}
+			}
+
 			// The driver ring has no overflow guard, drop instead of overwriting unsent data
-			if (m_Manager->RingFreeBytes(state.m_LogicalSID) < static_cast<int>(state.m_Pending.size()) + RING_LOW_WATER)
+			if (m_Manager->RingFreeBytes(state.m_LogicalSID) < static_cast<int>(state.m_Pending.size() + gate_off_bytes) + RING_LOW_WATER)
 			{
 				if (!state.m_Stalled)
 					Logging::instance().Warning("USBSID-Pico: board %d stopped accepting writes, dropping writes", static_cast<int>(board));
@@ -634,6 +667,32 @@ namespace Emulation
 			}
 			else
 			{
+				if (state.m_Stalled)
+				{
+					// Gates go off on arrival, the frame keeps its lead wait
+					std::vector<uint8_t> gate_off;
+					gate_off.reserve(gate_off_bytes + state.m_Pending.size());
+
+					for (const Target& target : m_Targets)
+					{
+						if (target.m_Board != static_cast<int>(board))
+							continue;
+
+						for (const unsigned char sid_register : GATE_OFF_REGISTERS)
+						{
+							gate_off.push_back(static_cast<uint8_t>(target.m_RegisterBase + sid_register));
+							gate_off.push_back(0);
+							gate_off.push_back(0);
+							gate_off.push_back(0);
+						}
+					}
+
+					gate_off.insert(gate_off.end(), state.m_Pending.begin(), state.m_Pending.end());
+					state.m_Pending.swap(gate_off);
+
+					Logging::instance().Info("USBSID-Pico: board %d accepts writes again", static_cast<int>(board));
+				}
+
 				state.m_Stalled = false;
 				state.m_LastBatchSize = state.m_Pending.size();
 				m_Manager->WriteRingCycledN(state.m_LogicalSID, state.m_Pending.data(), static_cast<int>(state.m_Pending.size() / 4));
@@ -696,6 +755,10 @@ namespace Emulation
 			return false;
 		}
 
+		// Rings of freshly opened boards are empty
+		for (BoardState& state : m_BoardStates)
+			state.m_RingCapacity = m_Manager->RingFreeBytes(state.m_LogicalSID);
+
 		m_FrameBase = 0;
 		m_IsOpen = true;
 
@@ -749,7 +812,16 @@ namespace Emulation
 			}
 		}
 
+		// Ring capacity is read once after open, a ring in use reports less
+		std::vector<int> ring_capacities;
+
+		for (const BoardState& state : m_BoardStates)
+			ring_capacities.push_back(state.m_RingCapacity);
+
 		m_BoardStates.assign(m_Manager->BoardCount(), BoardState());
+
+		for (size_t i = 0; i < ring_capacities.size() && i < m_BoardStates.size(); ++i)
+			m_BoardStates[i].m_RingCapacity = ring_capacities[i];
 
 		for (const Target& target : m_Targets)
 			m_BoardStates[target.m_Board].m_LogicalSID = target.m_LogicalSID;

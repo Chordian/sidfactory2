@@ -206,11 +206,16 @@ namespace Emulation
 		if (device != OutputDevice::USBSID && m_USBSID != nullptr)
 			m_USBSID->SetActive(false);
 
+		// Order the switch against frame capture, board open and silence stay unlocked
+		Lock();
+
 		m_OutputDevice = device;
 
 		// mute/unmute ASID depending on its selection
 		if (m_ASID != nullptr && m_ASID->isPortOpen())
 			m_ASID->SetMuted(m_OutputDevice != OutputDevice::ASID);
+
+		Unlock();
 
 		Utility::Logging::instance().Info("OutputDevice set to %s",
 			m_OutputDevice == OutputDevice::ASID ? "ASID" : (m_OutputDevice == OutputDevice::USBSID ? "USBSID" : "RESID"));
@@ -235,7 +240,13 @@ namespace Emulation
 			// The board makes the sound: feed frames by the wall clock, not by sample demand
 			memset(inBuffer, 0, inByteCount);
 
-			const unsigned int frames_due = m_USBSID->FramesDue(m_CyclesPerFrame);
+			// Seconds of 16 bit audio this callback covers
+			const int sample_frequency = m_SIDProxy->GetSampleFrequency();
+			const double callback_period = sample_frequency > 0
+				? static_cast<double>((inByteCount >> 1) / m_OutputChannelCount) / sample_frequency
+				: 0.0;
+
+			const unsigned int frames_due = m_USBSID->FramesDue(m_CyclesPerFrame, callback_period);
 
 			for (unsigned int i = 0; i < frames_due; ++i)
 				CaptureNewFrame();

@@ -48,18 +48,27 @@ CC_FLAGS=$(shell sdl2-config --cflags) -I$(SOURCE) -D_SF2_$(PLATFORM) -D_BUILD_N
 LINKER_FLAGS=$(shell sdl2-config --libs) -lstdc++ -flto
 
 # USBSID-Pico driver
+# Goals clean and ubuntu (build in a container) need no host libraries
+ifneq ($(filter-out clean ubuntu,$(or $(MAKECMDGOALS),all)),)
+  ifneq ($(shell pkg-config --exists libusb-1.0 && echo found),found)
+    $(error libusb-1.0 and pkg-config are required for USBSID-Pico output, see DEVELOPMENT.md)
+  endif
+endif
+
 CC_FLAGS := $(CC_FLAGS) $(shell pkg-config --cflags libusb-1.0)
 LINKER_FLAGS := $(LINKER_FLAGS) $(shell pkg-config --libs libusb-1.0) -lpthread
 
+# MIDI library flags come from pkg-config, a distribution may keep the library in its own folder.
+# Plain linker flag when the query returns nothing
 ifeq ($(PLATFORM),LINUX)
 	ifeq ($(LINUXAUDIO),JACK)
-		CC_FLAGS := $(CC_FLAGS) -D__UNIX_JACK__
-		LINKER_FLAGS := $(LINKER_FLAGS) -ljack
+		CC_FLAGS := $(CC_FLAGS) -D__UNIX_JACK__ $(shell pkg-config --cflags jack 2>/dev/null)
+		LINKER_FLAGS := $(LINKER_FLAGS) $(or $(shell pkg-config --libs jack 2>/dev/null),-ljack)
 	endif
 
 	ifeq ($(LINUXAUDIO),ALSA)
-		CC_FLAGS := $(CC_FLAGS) -D__LINUX_ALSA__
-		LINKER_FLAGS := $(LINKER_FLAGS) -lasound
+		CC_FLAGS := $(CC_FLAGS) -D__LINUX_ALSA__ $(shell pkg-config --cflags alsa 2>/dev/null)
+		LINKER_FLAGS := $(LINKER_FLAGS) $(or $(shell pkg-config --libs alsa 2>/dev/null),-lasound)
 	endif
 endif
 

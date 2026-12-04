@@ -67,8 +67,9 @@ namespace Emulation
 		// Zero all SID registers
 		void Silence();
 
-		// Number of frames to feed to keep up with the wall clock
-		unsigned int FramesDue(unsigned int inCyclesInFrame);
+		// Number of frames to feed to keep up with the wall clock.
+		// inCallbackPeriod: audio callback period in seconds, sets most frames per call
+		unsigned int FramesDue(unsigned int inCyclesInFrame, double inCallbackPeriod);
 
 		// Frame feed, cycles count from the start of the frame
 		void BeginFrame();
@@ -91,6 +92,7 @@ namespace Emulation
 			bool m_Stalled = false;		// Ring buffer stopped draining
 			bool m_CatchUp = false;		// Board lags behind the timeline
 			int m_LogicalSID = 0;		// Any SID on the board, routes the write batch
+			int m_RingCapacity = 0;		// Free ring bytes of an empty ring
 			size_t m_LastBatchSize = 0;	// Bytes queued by the previous frame
 			std::vector<uint8_t> m_Pending;	// Writes of the current frame: reg, value, wait hi, wait lo
 		};

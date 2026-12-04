@@ -91,9 +91,9 @@ bool USBSID_Manager::OpenAll(
   return !devices_.empty();
 }
 
-/* BuildLogicalMap() numbers the SIDs of a board by the SID id from its firmware
+/* BuildLogicalMap() numbers SIDs of a board by the SID id from its firmware
  * (READ_SOCKETCFG bytes 8 and 9, one nibble per socket SID)
- * This id is also the register block the firmware routes to it (id * 0x20)
+ * This id is also the register block that firmware routes to it (id * 0x20)
  * Default presets keep ids in socket order, flipped and mixed presets do not */
 void USBSID_Manager::BuildLogicalMap(void)
 {
@@ -146,7 +146,7 @@ void USBSID_Manager::BuildLogicalMap(void)
     }
 
     /* In id order, a mirrored id (two sockets on one address) is one slot
-     * A write to it reaches both, the type of the first socket is used */
+     * A write to it reaches both, first socket's type is used */
     std::stable_sort(found.begin(), found.end(),
                      [](const Found &x, const Found &y) { return x.id < y.id; });
     int last_id = -1;
@@ -162,6 +162,36 @@ int USBSID_Manager::FirmwareVersionInt(int board) const
 {
   if (board < 0 || board >= (int)devices_.size() || !devices_[board]) return -1;
   return devices_[board]->USBSID_GetFirmwareVersionInt();
+}
+
+int USBSID_Manager::GetStereo(int board)
+{
+  if (board < 0 || board >= (int)devices_.size() || !devices_[board]) return -1;
+  return devices_[board]->USBSID_GetStereo();
+}
+
+void USBSID_Manager::SetStereoAll(int state)
+{
+  for (auto &dev : devices_) dev->USBSID_SetStereo(state);
+}
+
+bool USBSID_Manager::RefreshBoardInfo(int board)
+{
+  if (board < 0 || board >= (int)devices_.size() || !devices_[board]) return false;
+  USBSID_NS::USBSID_Class *dev = devices_[board].get();
+
+  uint8_t cfg[SOCKET_BUFFER_SIZE];
+  if (dev->USBSID_RefreshSocketConfig(cfg) < 0) return false;  /* also re-reads the numsids and fmoplsid caches */
+
+  BoardInfo &info = boards_[board];
+  info.numsids = dev->USBSID_GetNumSIDs();
+  info.fmoplsid = dev->USBSID_GetFMOplSID();
+  info.pcbversion = dev->USBSID_GetPCBVersion();
+  memcpy(info.socketconfig, cfg, SOCKET_BUFFER_SIZE);
+  info.socketconfig_valid = true;
+
+  BuildLogicalMap();
+  return true;
 }
 
 void USBSID_Manager::CloseAll(void)
@@ -264,11 +294,6 @@ void USBSID_Manager::FlushAll(void)
   for (auto &dev : devices_) dev->USBSID_SetFlush();
 }
 
-void USBSID_Manager::ResetRingBufferAll(void)
-{
-  for (auto &dev : devices_) dev->USBSID_ResetRingBuffer();
-}
-
 void USBSID_Manager::ResetAllRegistersAll(void)
 {
   for (auto &dev : devices_) dev->USBSID_ResetAllRegisters();
@@ -297,4 +322,19 @@ void USBSID_Manager::SetClockRateAll(long clockrate_cycles, bool suspend_sids)
 void USBSID_Manager::SetClockRateAll(long clockrate_cycles, bool suspend_sids, bool force)
 {
   for (auto &dev : devices_) dev->USBSID_SetClockRate(clockrate_cycles, suspend_sids, force);
+}
+
+void USBSID_Manager::SetBufferSizeAll(int size)
+{
+  for (auto &dev : devices_) dev->USBSID_SetBufferSize(size);
+}
+
+void USBSID_Manager::ResetRingBufferAll(void)
+{
+  for (auto &dev : devices_) dev->USBSID_ResetRingBuffer();
+}
+
+void USBSID_Manager::RestartRingBufferAll(void)
+{
+  for (auto &dev : devices_) dev->USBSID_RestartRingBuffer();
 }
