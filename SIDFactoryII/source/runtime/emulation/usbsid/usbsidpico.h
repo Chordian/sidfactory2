@@ -91,6 +91,7 @@ namespace Emulation
 			bool m_Stalled = false;		// Ring buffer stopped draining
 			bool m_CatchUp = false;		// Board lags behind the timeline
 			int m_LogicalSID = 0;		// Any SID on the board, routes the write batch
+			int m_RingCapacity = 0;		// Free ring bytes of an empty ring
 			size_t m_LastBatchSize = 0;	// Bytes queued by the previous frame
 			std::vector<uint8_t> m_Pending;	// Writes of the current frame: reg, value, wait hi, wait lo
 		};

@@ -584,8 +584,8 @@ namespace Emulation
 		// More than two frames waiting in the driver ring: the board lags behind the timeline
 		for (BoardState& state : m_BoardStates)
 		{
-			const size_t ring_used = static_cast<size_t>(USBSID_NS::default_ring_size - 1 - m_Manager->RingFreeBytes(state.m_LogicalSID));
-			state.m_CatchUp = state.m_LastBatchSize > 0 && ring_used > 2 * state.m_LastBatchSize;
+			const int ring_used = state.m_RingCapacity - m_Manager->RingFreeBytes(state.m_LogicalSID);
+			state.m_CatchUp = state.m_LastBatchSize > 0 && ring_used > 0 && static_cast<size_t>(ring_used) > 2 * state.m_LastBatchSize;
 		}
 	}
 
@@ -737,6 +737,10 @@ namespace Emulation
 			return false;
 		}
 
+		// Rings of freshly opened boards are empty
+		for (BoardState& state : m_BoardStates)
+			state.m_RingCapacity = m_Manager->RingFreeBytes(state.m_LogicalSID);
+
 		m_FrameBase = 0;
 		m_IsOpen = true;
 
@@ -790,7 +794,16 @@ namespace Emulation
 			}
 		}
 
+		// Ring capacity is read once after open, a ring in use reports less
+		std::vector<int> ring_capacities;
+
+		for (const BoardState& state : m_BoardStates)
+			ring_capacities.push_back(state.m_RingCapacity);
+
 		m_BoardStates.assign(m_Manager->BoardCount(), BoardState());
+
+		for (size_t i = 0; i < ring_capacities.size() && i < m_BoardStates.size(); ++i)
+			m_BoardStates[i].m_RingCapacity = ring_capacities[i];
 
 		for (const Target& target : m_Targets)
 			m_BoardStates[target.m_Board].m_LogicalSID = target.m_LogicalSID;
