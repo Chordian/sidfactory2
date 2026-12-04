@@ -145,9 +145,9 @@ A small change was made to `picopng.h` in relation to [issue 134](https://github
 ### USBSID-Pico driver
 
 `SIDFactoryII/source/libraries/usbsid` holds unmodified copies of `USBSID.cpp`,
-`USBSID.h`, `USBSID_Manager.cpp` and `USBSID_Manager.h` from
-https://github.com/LouDnl/USBSID-Pico-driver (`src/`). Update by copying the
-files again, never patch them in place.
+`USBSID.h`, `USBSID_Manager.cpp`, `USBSID_Manager.h` and `usbsid_protocol.h` from
+https://github.com/LouDnl/USBSID-Pico-driver (`src/`). Update by copying files
+again, never patch them in place. `VENDORED.md` in that folder names source commit.
 
 The driver needs libusb-1.0 and POSIX threads:
 

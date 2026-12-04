@@ -1231,6 +1231,9 @@
     <ClInclude Include="source\libraries\usbsid\USBSID_Manager.h">
       <Filter>source\libraries\usbsid</Filter>
     </ClInclude>
+    <ClInclude Include="source\libraries\usbsid\usbsid_protocol.h">
+      <Filter>source\libraries\usbsid</Filter>
+    </ClInclude>
     <ClInclude Include="source\runtime\editor\dialog\dialog_selection_list.h">
       <Filter>source\runtime\editor\dialogs</Filter>
     </ClInclude>
