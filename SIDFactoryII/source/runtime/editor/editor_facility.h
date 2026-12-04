@@ -75,6 +75,7 @@ namespace Editor
 		{
 			None,
 			InvalidFile,
+			TooManyTracks,
 			DriverTooWide
 		};
 

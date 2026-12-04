@@ -70,6 +70,8 @@ namespace Editor
 	// The edit screen is laid out for three tracks in the standard width, the maximum is the one main accepts
 	static const int StandardClientWidth = 1280;
 	static const int MaximumClientWidth = 4096;
+	// Every SID plays three tracks
+	static const int MaximumTrackCount = static_cast<int>(ExecutionHandler::MaxSIDCount) * 3;
 
 	EditorFacility::EditorFacility(Viewport* inViewport)
 		: m_Viewport(inViewport)
@@ -697,6 +699,14 @@ namespace Editor
 	EditorFacility::LoadFailure EditorFacility::CheckDriverFit(const DriverInfo& inDriverInfo) const
 	{
 		const int track_count = inDriverInfo.GetMusicData().m_TrackCount;
+
+		if (track_count > MaximumTrackCount)
+		{
+			Logging::instance().Error("Driver has %d tracks, maximum is %d", track_count, MaximumTrackCount);
+
+			return LoadFailure::TooManyTracks;
+		}
+
 		const int required_width = GetRequiredClientWidth(track_count);
 
 		if (required_width <= MaximumClientWidth)
@@ -714,7 +724,12 @@ namespace Editor
 		std::string title = "Invalid file";
 		std::string message = "The selected file is not compatible with SID Factory II.";
 
-		if (m_LoadFailure == LoadFailure::DriverTooWide)
+		if (m_LoadFailure == LoadFailure::TooManyTracks)
+		{
+			title = "Too many tracks";
+			message = "The driver has " + std::to_string(m_LoadFailureTrackCount) + " tracks, maximum is " + std::to_string(MaximumTrackCount) + ".";
+		}
+		else if (m_LoadFailure == LoadFailure::DriverTooWide)
 		{
 			title = "Driver too wide";
 			message = "The driver has " + std::to_string(m_LoadFailureTrackCount) + " tracks and needs a window width of " + std::to_string(m_LoadFailureRequiredWidth) + ", maximum is " + std::to_string(MaximumClientWidth) + ".";
