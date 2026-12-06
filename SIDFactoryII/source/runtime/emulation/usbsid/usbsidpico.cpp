@@ -77,6 +77,75 @@ namespace Emulation
 
 			return serials;
 		}
+
+		// Chip type names in firmware ChipType order
+		const char* const CHIP_TYPE_NAMES[] =
+		{
+			"MOS", "Unknown", "SKPico", "ARMSID", "ARM2SID", "FPGASID",
+			"RedipSID", "PDSID", "BackSID", "SIDEmu", "TESID"
+		};
+
+		// Chip type of the socket that holds a board SID, -1 if unknown.
+		// Matches SID ids to sockets as USBSID_Manager::BuildLogicalMap() does
+		int SocketChipType(USBSID_Manager& inManager, int inBoard, int inLocalSlot)
+		{
+			USBSID_NS::USBSID_Class* board = inManager.Board(inBoard);
+
+			if (board == nullptr || inBoard >= static_cast<int>(inManager.Boards().size()))
+				return -1;
+
+			const USBSID_Manager::BoardInfo& info = inManager.Boards()[inBoard];
+
+			if (!info.socketconfig_valid)
+				return -1;
+
+			// The driver reads the configuration through a non-const pointer
+			std::vector<uint8_t> config(info.socketconfig, info.socketconfig + SOCKET_BUFFER_SIZE);
+
+			const bool mirrored = (config[10] & 0x1) != 0;
+
+			// Every configured SID in socket order: its id and its socket
+			std::vector<std::pair<int, int>> found;
+
+			for (int socket = 1; socket <= 2; ++socket)
+			{
+				const int sid_count = board->USBSID_GetSocketNumSIDS(socket, config.data());
+				const uint8_t ids = config[socket == 1 ? 8 : 9];
+
+				if (sid_count > 0)
+					found.push_back({ ids & 0xf, socket });
+				if (sid_count == 2)
+					found.push_back({ (ids >> 4) & 0xf, socket });
+			}
+
+			// Unusable ids: the SIDs are numbered in socket order
+			bool ids_valid = true;
+			unsigned int seen = 0;
+
+			for (const auto& sid : found)
+			{
+				if (sid.first > 3 || (!mirrored && (seen & (1u << sid.first)) != 0))
+					ids_valid = false;
+				else
+					seen |= 1u << sid.first;
+			}
+
+			int socket = 0;
+
+			if (!ids_valid)
+				socket = inLocalSlot >= 0 && inLocalSlot < static_cast<int>(found.size()) ? found[inLocalSlot].second : 0;
+			else
+			{
+				// A mirrored id is the SID of its first socket
+				for (const auto& sid : found)
+				{
+					if (sid.first == inLocalSlot && socket == 0)
+						socket = sid.second;
+				}
+			}
+
+			return socket != 0 ? board->USBSID_GetSocketChipType(socket, config.data()) : -1;
+		}
 	}
 
 
@@ -265,7 +334,7 @@ namespace Emulation
 								selected |= board_in_use && target.m_LogicalSID == static_cast<int>(i);
 						}
 
-						sids.push_back({ serial, slot.board_index + 1, slot.local_slot + 1, slot.sid_type, selected });
+						sids.push_back({ serial, slot.board_index + 1, slot.local_slot + 1, slot.sid_type, selected, SocketChipType(*m_Manager, slot.board_index, slot.local_slot) });
 					}
 				}
 
@@ -300,7 +369,7 @@ namespace Emulation
 				for (const Target& target : m_Targets)
 					selected |= target.m_LogicalSID == static_cast<int>(i);
 
-				sids.push_back({ boards[slot.board_index].serial, slot.board_index + 1, slot.local_slot + 1, slot.sid_type, selected });
+				sids.push_back({ boards[slot.board_index].serial, slot.board_index + 1, slot.local_slot + 1, slot.sid_type, selected, SocketChipType(*m_Manager, slot.board_index, slot.local_slot) });
 			}
 		}
 
@@ -345,7 +414,12 @@ namespace Emulation
 	{
 		static const char* sid_type_names[] = { "unknown", "none", "8580", "6581", "FMopl" };
 
-		const std::string type_name = inSID.m_Type >= 0 && inSID.m_Type <= 4 ? sid_type_names[inSID.m_Type] : "unknown";
+		std::string type_name = inSID.m_Type >= 0 && inSID.m_Type <= 4 ? sid_type_names[inSID.m_Type] : "unknown";
+		const int chip_type_count = static_cast<int>(sizeof(CHIP_TYPE_NAMES) / sizeof(CHIP_TYPE_NAMES[0]));
+
+		if (inSID.m_ChipType >= 0)
+			type_name = std::string(inSID.m_ChipType < chip_type_count ? CHIP_TYPE_NAMES[inSID.m_ChipType] : "Unknown") + " " + type_name;
+
 		const std::string serial = inSID.m_BoardSerial.empty() ? "no serial" : inSID.m_BoardSerial;
 
 		return "Board " + std::to_string(inSID.m_BoardNumber) + " [" + serial + "] SID " + std::to_string(inSID.m_SIDNumber) + " (" + type_name + ")";
