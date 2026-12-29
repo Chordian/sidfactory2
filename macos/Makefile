@@ -75,7 +75,7 @@ LINKER_FLAGS=\
 	$(CC) $(CC_FLAGS) -MMD -MP -c $< -o $@
 
 # Rule to compile vendored libusb as C
-$(LIBUSB_ROOT)/%.o: $(LIBUSB_ROOT)/%.c
+$(LIBUSB_ROOT)/%.o: $(LIBUSB_ROOT)/%.c $(LIBUSB_ROOT)/Xcode/config.h
 	clang -target $(TARGET) -O2 -I$(LIBUSB_ROOT)/Xcode -I$(LIBUSB_ROOT)/libusb -c $< -o $@
 
 # Rule to compile .o from .c

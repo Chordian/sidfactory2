@@ -262,16 +262,13 @@ static IOReturn darwin_get_pipe_properties(struct darwin_interface *cInterface, 
 
 #if (MAX_INTERFACE_VERSION >= 550)
   if (get_interface_interface_version() >= 550) {
-    // GetPipePropertiesV3 returns a "cooked" wMaxPacketSize (premultiplied by burst and mul). This not what we want.
-    // We only call GetPipePropertiesV3 to fill the fields needed to call GetEndpointPropertiesV3.
+    // SID Factory II: do not call GetEndpointPropertiesV3 here. On some versions of macOS, 26.3.1 and
+    // 27.0.1 at least, it panics the kernel for a device with an isochronous endpoint in alternate setting 0,
+    // such as the HardSID 4U. Reverted to libusb 1.0.27, see
+    // https://github.com/libusb/libusb/issues/1762
+    // wMaxPacketSize includes the burst and mul multipliers now. Full speed devices do not have these.
     IOUSBEndpointProperties pipe_properties = {.bVersion = kUSBEndpointPropertiesVersion3};
     kresult = (*IOINTERFACE_V(cInterface, 550))->GetPipePropertiesV3 (IOINTERFACE(cInterface), pipe, &pipe_properties);
-    if (kIOReturnSuccess != kresult) {
-        return kresult;
-    }
-
-    // GetEndpointPropertiesV3 returns the wMaxPacketSize without burst and mul multipliers.
-    kresult = (*IOINTERFACE_V(cInterface, 550))->GetEndpointPropertiesV3 (IOINTERFACE(cInterface), &pipe_properties);
     if (kIOReturnSuccess == kresult) {
       out->number = pipe_properties.bEndpointNumber;
       out->direction = pipe_properties.bDirection;

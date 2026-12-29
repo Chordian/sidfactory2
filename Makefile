@@ -10,7 +10,7 @@
 # - g++ (Xcode with command line utilities on macOS)
 # - git
 # - sdl2
-# - libusb-1.0 and pkg-config (USBSID-Pico output)
+# - libusb-1.0 and pkg-config (USBSID-Pico output, not needed on macOS)
 # - libasound2 (LINUXAUDIO=ALSA, default) or libjack (LINUXAUDIO=JACK)
 #
 # Make an executable:
@@ -48,15 +48,25 @@ CC_FLAGS=$(shell sdl2-config --cflags) -I$(SOURCE) -D_SF2_$(PLATFORM) -D_BUILD_N
 LINKER_FLAGS=$(shell sdl2-config --libs) -flto
 
 # USBSID-Pico driver
-# Goals clean and ubuntu (build in a container) need no host libraries
-ifneq ($(filter-out clean ubuntu,$(or $(MAKECMDGOALS),all)),)
-  ifneq ($(shell pkg-config --exists libusb-1.0 && echo found),found)
-    $(error libusb-1.0 and pkg-config are required for USBSID-Pico output, see DEVELOPMENT.md)
+ifeq ($(PLATFORM),MACOS)
+	# Never link libusb from Homebrew: some versions of macOS crash when it opens a HardSID 4U,
+	# see libs/libusb/README.md
+	LIBUSB_ROOT=libs/libusb
+	LIBUSB_SRC=core descriptor hotplug io strerror sync os/darwin_usb os/events_posix os/threads_posix
+	LIBUSB_OBJ=$(LIBUSB_SRC:%=$(ARTIFACTS_FOLDER)/libusb/%.o)
+	CC_FLAGS := $(CC_FLAGS) -I$(LIBUSB_ROOT)/libusb
+	LINKER_FLAGS := $(LINKER_FLAGS) -framework IOKit -framework Security -lobjc -lpthread
+else
+  # Goals clean and ubuntu (build in a container) need no host libraries
+  ifneq ($(filter-out clean ubuntu,$(or $(MAKECMDGOALS),all)),)
+    ifneq ($(shell pkg-config --exists libusb-1.0 && echo found),found)
+      $(error libusb-1.0 and pkg-config are required for USBSID-Pico output, see DEVELOPMENT.md)
+    endif
   endif
-endif
 
-CC_FLAGS := $(CC_FLAGS) $(shell pkg-config --cflags libusb-1.0)
-LINKER_FLAGS := $(LINKER_FLAGS) $(shell pkg-config --libs libusb-1.0) -lpthread
+	CC_FLAGS := $(CC_FLAGS) $(shell pkg-config --cflags libusb-1.0)
+	LINKER_FLAGS := $(LINKER_FLAGS) $(shell pkg-config --libs libusb-1.0) -lpthread
+endif
 
 # MIDI library flags come from pkg-config, a distribution may keep the library in its own folder.
 # Plain linker flag when the query returns nothing
@@ -92,6 +102,11 @@ endif
 %.o: %.cpp
 	$(CC) $(CC_FLAGS) -MMD -MP -c $< -o $@
 
+# Rule to compile vendored libusb. Kept apart from the objects of macos/Makefile, which has other targets
+$(ARTIFACTS_FOLDER)/libusb/%.o: libs/libusb/libusb/%.c libs/libusb/Xcode/config.h
+	mkdir -p $(dir $@)
+	gcc -O2 -Ilibs/libusb/Xcode -Ilibs/libusb/libusb -c $< -o $@
+
 # Rule to compile .o from .c
 %.o: %.c
 	gcc -c $< -o $@
@@ -104,12 +119,12 @@ OBJ = $(SRC:.cpp=.o) $(SOURCE)/libraries/miniz/miniz.o
 -include $(OBJ:.o=.d)
 
 # Compile SIDFactoryII
-$(EXE): $(OBJ) $(ARTIFACTS_FOLDER) \
+$(EXE): $(OBJ) $(LIBUSB_OBJ) $(ARTIFACTS_FOLDER) \
 $(ARTIFACTS_FOLDER)/drivers \
 $(ARTIFACTS_FOLDER)/overlay \
 $(ARTIFACTS_FOLDER)/color_schemes \
 $(ARTIFACTS_FOLDER)/config/config.ini
-	$(CC) $(OBJ) $(LINKER_FLAGS) -o $(EXE)
+	$(CC) $(OBJ) $(LIBUSB_OBJ) $(LINKER_FLAGS) -o $(EXE)
 
 $(ARTIFACTS_FOLDER)/drivers: $(PROJECT_ROOT)/drivers
 	cp -r $(PROJECT_ROOT)/drivers $(ARTIFACTS_FOLDER)

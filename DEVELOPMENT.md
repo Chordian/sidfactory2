@@ -71,10 +71,10 @@ hand, unmount it and run `make dmg` for the final compressed image. Other target
 
 USBSID-Pico output needs no driver installation on macOS.
 
-A 'linux-style' binary for debugging is built from the root folder with the Homebrew SDL2 and
-libusb instead:
+A 'linux-style' binary for debugging is built from the root folder with the Homebrew SDL2
+instead:
 
-    brew install sdl2 libusb pkg-config
+    brew install sdl2
     make PLATFORM=MACOS
 
 Add `TARGET=DEBUG` for a build without optimization. `make PLATFORM=MACOS debug` starts the
@@ -151,8 +151,8 @@ again, never patch them in place. `VENDORED.md` in that folder names source comm
 The driver needs libusb-1.0 and POSIX threads:
 
 - Linux: system libusb-1.0 through pkg-config.
-- macOS: `libs/libusb` (vendored libusb 1.0.30 subset) is compiled into the
-  binary by `macos/Makefile`.
+- macOS: `libs/libusb` (vendored libusb 1.0.30 subset, with one fix) is compiled into the
+  binary by both makefiles. Do not link another libusb, see `libs/libusb/README.md`.
 - Windows: `libs/libusb` is compiled into the binary by the Visual Studio
   project, `libs/usbsid-windows/pthread.h` maps the pthread calls of the
   driver to Win32. The board needs the WinUSB driver on its
