@@ -280,6 +280,14 @@ namespace Emulation
 				{
 					// Capture a single frame of audio
 					CaptureNewFrame();
+
+					// No samples: the main thread switched to an output that plays by itself. Leave the rest silent,
+					// the next callback feeds that output
+					if (m_SampleBufferReadCursor >= m_SampleBufferWriteCursor)
+					{
+						memset(pTarget, 0, uiRemainingSamples * channel_count * sizeof(short));
+						break;
+					}
 				}
 
 				const unsigned int uiRemainingSourceSamples = m_SampleBufferWriteCursor - m_SampleBufferReadCursor;
