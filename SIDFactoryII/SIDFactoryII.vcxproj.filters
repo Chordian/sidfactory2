@@ -125,6 +125,9 @@
     <Filter Include="source\runtime\emulation\usbsid">
       <UniqueIdentifier>{472ae8bc-999b-48d6-ba30-380d630b1754}</UniqueIdentifier>
     </Filter>
+    <Filter Include="source\runtime\emulation\hardsid">
+      <UniqueIdentifier>{5e0c7f0a-3a55-4c0e-9d0b-6b1f4f7a2c41}</UniqueIdentifier>
+    </Filter>
     <Filter Include="source\libraries\usbsid">
       <UniqueIdentifier>{b97a3bc6-caaa-45e6-bade-f99c7f194899}</UniqueIdentifier>
     </Filter>
@@ -566,7 +569,13 @@
     <ClCompile Include="source\runtime\emulation\usbsid\usbsidpico.cpp">
       <Filter>source\runtime\emulation\usbsid</Filter>
     </ClCompile>
-    <ClCompile Include="source\runtime\editor\dialog\dialog_usbsid_boards.cpp">
+    <ClCompile Include="source\runtime\emulation\hardsid\hardsid4u.cpp">
+      <Filter>source\runtime\emulation\hardsid</Filter>
+    </ClCompile>
+    <ClCompile Include="source\runtime\emulation\hardsid\hardsid4u_stream.cpp">
+      <Filter>source\runtime\emulation\hardsid</Filter>
+    </ClCompile>
+    <ClCompile Include="source\runtime\editor\dialog\dialog_multi_selection.cpp">
       <Filter>source\runtime\editor\dialogs</Filter>
     </ClCompile>
     <ClCompile Include="source\libraries\usbsid\USBSID.cpp">
@@ -1222,7 +1231,16 @@
     <ClInclude Include="source\runtime\emulation\usbsid\usbsidpico.h">
       <Filter>source\runtime\emulation\usbsid</Filter>
     </ClInclude>
-    <ClInclude Include="source\runtime\editor\dialog\dialog_usbsid_boards.h">
+    <ClInclude Include="source\runtime\emulation\hardwaresid.h">
+      <Filter>source\runtime\emulation</Filter>
+    </ClInclude>
+    <ClInclude Include="source\runtime\emulation\hardsid\hardsid4u.h">
+      <Filter>source\runtime\emulation\hardsid</Filter>
+    </ClInclude>
+    <ClInclude Include="source\runtime\emulation\hardsid\hardsid4u_stream.h">
+      <Filter>source\runtime\emulation\hardsid</Filter>
+    </ClInclude>
+    <ClInclude Include="source\runtime\editor\dialog\dialog_multi_selection.h">
       <Filter>source\runtime\editor\dialogs</Filter>
     </ClInclude>
     <ClInclude Include="source\libraries\usbsid\USBSID.h">

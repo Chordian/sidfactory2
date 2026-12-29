@@ -10,7 +10,7 @@
 # - g++ (Xcode with command line utilities on macOS)
 # - git
 # - sdl2
-# - libusb-1.0 and pkg-config (USBSID-Pico output, not needed on macOS)
+# - libusb-1.0 and pkg-config (USBSID-Pico and HardSID 4U output, not needed on macOS)
 # - libasound2 (LINUXAUDIO=ALSA, default) or libjack (LINUXAUDIO=JACK)
 #
 # Make an executable:
@@ -47,7 +47,7 @@ CC=g++
 CC_FLAGS=$(shell sdl2-config --cflags) -I$(SOURCE) -D_SF2_$(PLATFORM) -D_BUILD_NR=\"$(BUILD_NR)\" -std=gnu++14 -g
 LINKER_FLAGS=$(shell sdl2-config --libs) -flto
 
-# USBSID-Pico driver
+# USBSID-Pico and HardSID 4U output
 ifeq ($(PLATFORM),MACOS)
 	# Never link libusb from Homebrew: some versions of macOS crash when it opens a HardSID 4U,
 	# see libs/libusb/README.md
@@ -60,7 +60,7 @@ else
   # Goals clean and ubuntu (build in a container) need no host libraries
   ifneq ($(filter-out clean ubuntu,$(or $(MAKECMDGOALS),all)),)
     ifneq ($(shell pkg-config --exists libusb-1.0 && echo found),found)
-      $(error libusb-1.0 and pkg-config are required for USBSID-Pico output, see DEVELOPMENT.md)
+      $(error libusb-1.0 and pkg-config are required for USBSID-Pico and HardSID 4U output, see DEVELOPMENT.md)
     endif
   endif
 
@@ -154,6 +154,7 @@ dist: $(EXE) $(DIST_FOLDER)
 	cp -r $(PROJECT_ROOT)/music $(DIST_FOLDER)
 	cp -r dist/documentation $(DIST_FOLDER)
 	cp $(PROJECT_ROOT)/COPYING $(DIST_FOLDER)
+	cp $(SOURCE)/runtime/emulation/hardsid/LICENSE-hardsid4u $(DIST_FOLDER)
 
 $(ARTIFACTS_FOLDER):
 	mkdir -p $@

@@ -12,7 +12,7 @@
 #include "foundation/base/assert.h"
 #include "libraries/rtmidi/RtMidi.h"
 #include "runtime/editor/dialog/dialog_selection_list.h"
-#include "runtime/editor/dialog/dialog_usbsid_boards.h"
+#include "runtime/editor/dialog/dialog_multi_selection.h"
 #include "runtime/emulation/usbsid/usbsidpico.h"
 #include "utils/rtmidi_utils.h"
 
@@ -259,7 +259,7 @@ namespace Editor
 			labels.push_back("Board " + std::to_string(i + 1) + " [" + (board_serials[i].empty() ? "no serial" : board_serials[i]) + "]");
 
 		m_ComponentsManager->StartDialog(
-			std::make_shared<DialogUSBSIDSelection>
+			std::make_shared<DialogMultiSelection>
 			(
 				60,
 				"USBSID-Pico: SPACE marks board, ENTER confirms",
@@ -310,7 +310,7 @@ namespace Editor
 		}
 
 		m_ComponentsManager->StartDialog(
-			std::make_shared<DialogUSBSIDSelection>
+			std::make_shared<DialogMultiSelection>
 			(
 				60,
 				"USBSID-Pico: SPACE marks SID, ENTER confirms",

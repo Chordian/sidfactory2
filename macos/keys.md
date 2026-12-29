@@ -18,8 +18,8 @@ functions behind the keys, please consult the manual.
 | &#8679; <kbd>F9</kbd>                  | PAL / NTSC                     |
 | <kbd>ctrl</kbd> <kbd>F9</kbd>          | Stereo panning layout          |
 | &#8679; <kbd>ctrl</kbd> <kbd>F9</kbd>  | Stereo panning mode            |
-| &#8997; o                              | reSID / ASID / USBSID-Pico     |
-| &#8679; &#8997; o                      | Select USBSID-Pico SIDs        |
+| &#8997; o                              | reSID/ASID/USBSID/HardSID 4U   |
+| &#8679; &#8997; o                      | Select USBSID/HardSID 4U SIDs  |
 | <kbd>ctrl</kbd> u                      | Upper / lower case hex numbers |
 | <kbd>ctrl</kbd> <kbd>F7</kbd>          | Cycle colorscheme              |
 | <kbd>ctrl</kbd> <kbd>F12</kbd>         | Window width 1 / 2 / 3 / 4 SID |

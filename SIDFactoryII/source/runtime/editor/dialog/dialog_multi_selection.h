@@ -10,11 +10,11 @@ namespace Editor
 {
 	// List with multi selection: SPACE marks a row, ENTER confirms.
 	// With no row marked, ENTER selects the row under the cursor.
-	// Used for the USBSID-Pico board list and SID list.
-	class DialogUSBSIDSelection final : public DialogSelectionList
+	// Used for the USBSID-Pico board list and SID list, and the SID list of the HardSID 4U.
+	class DialogMultiSelection final : public DialogSelectionList
 	{
 	public:
-		DialogUSBSIDSelection(
+		DialogMultiSelection(
 			int inWidth,
 			const std::string& inCaption,
 			const std::vector<std::string>& inLabels,

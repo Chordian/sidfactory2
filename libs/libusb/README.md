@@ -1,7 +1,7 @@
 # libusb (vendored)
 
-Subset of libusb 1.0.30, used by the USBSID-Pico output on macOS and
-Windows. Linux builds link the system libusb-1.0 through pkg-config instead.
+Subset of libusb 1.0.30, used by the USBSID-Pico and HardSID 4U output on
+macOS and Windows. Linux builds link the system libusb-1.0 through pkg-config instead.
 
 - Source: https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2
 - SHA-256: fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf
@@ -16,7 +16,7 @@ without the change on 27.3.1, but users of older versions still need it. See
 https://github.com/libusb/libusb/issues/1762.
 
 libusb 1.0.28 and up make this call, Homebrew's included. `Xcode/config.h` sets
-`LIBUSB_RC` to `-sf2` to tell this copy apart.
+`LIBUSB_RC` to `-sf2` to tell this copy apart, the HardSID 4U output refuses to run without it on macOS.
 
 All other files are unmodified copies from the release tarball, except where noted:
 

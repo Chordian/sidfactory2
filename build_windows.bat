@@ -21,6 +21,8 @@ copy /Y SIDFactoryII\config.ini artifacts\
 IF ERRORLEVEL 1 EXIT 1
 copy /Y SIDFactoryII\COPYING artifacts\
 IF ERRORLEVEL 1 EXIT 1
+copy /Y SIDFactoryII\source\runtime\emulation\hardsid\LICENSE-hardsid4u artifacts\
+IF ERRORLEVEL 1 EXIT 1
 copy /Y SIDFactoryII\SDL2.dll artifacts\
 IF ERRORLEVEL 1 EXIT 1
 

@@ -13,6 +13,7 @@
 #include "foundation/platform/iplatform.h"
 #include "runtime/emulation/asid/asid.h"
 #include "runtime/emulation/usbsid/usbsidpico.h"
+#include "runtime/emulation/hardsid/hardsid4u.h"
 #include "libraries/rtmidi/RtMidi.h"
 
 #include "utils/configfile.h"
@@ -40,12 +41,14 @@ namespace Emulation
 		SIDProxy* pSIDProxy,
 		ASid* inASID,
 		USBSid* inUSBSID,
+		HardSID4U* inHardSID4U,
 		FlightRecorder* inFlightRecorder)
 		: m_CPU(inCPU)
 		, m_Memory(pMemory)
 		, m_SIDProxy(pSIDProxy)
 		, m_ASID(inASID)
 		, m_USBSID(inUSBSID)
+		, m_HardSID4U(inHardSID4U)
 		, m_SIDRegisterFlightRecorder(inFlightRecorder)
 		, m_IsStarted(false)
 		, m_FeedCount(0)
@@ -132,6 +135,9 @@ namespace Emulation
 			if (m_USBSID != nullptr)
 				m_USBSID->Resync();
 
+			if (m_HardSID4U != nullptr)
+				m_HardSID4U->Resync();
+
 			m_IsStarted = true;
 		}
 	}
@@ -144,8 +150,8 @@ namespace Emulation
 			m_SampleBufferWriteCursor = 0;
 
 			// No frames are fed while stopped, do not leave notes hanging on the board
-			if (m_USBSID != nullptr && m_OutputDevice == OutputDevice::USBSID)
-				m_USBSID->Silence();
+			if (HardwareSID* hardware_sid = GetHardwareSID(m_OutputDevice))
+				hardware_sid->Silence();
 
 			m_IsStarted = false;
 		}
@@ -199,12 +205,17 @@ namespace Emulation
 		if (device == OutputDevice::ASID && (m_ASID == nullptr || !m_ASID->isPortOpen()))
 			return;
 
-		// if no USBSID-Pico board can be opened, do not switch to USBSID
-		if (device == OutputDevice::USBSID && (m_USBSID == nullptr || !m_USBSID->SetActive(true)))
-			return;
+		HardwareSID* hardware_sid = GetHardwareSID(device);
 
-		if (device != OutputDevice::USBSID && m_USBSID != nullptr)
-			m_USBSID->SetActive(false);
+		// if the USBSID-Pico board or HardSID 4U can not be opened, do not switch to it
+		if (device == OutputDevice::USBSID || device == OutputDevice::HARDSID4U)
+		{
+			if (hardware_sid == nullptr || !hardware_sid->SetActive(true))
+				return;
+		}
+
+		if (HardwareSID* previous_hardware_sid = GetHardwareSID(m_OutputDevice))
+			previous_hardware_sid->SetActive(false);
 
 		// Order the switch against frame capture, board open and silence stay unlocked
 		Lock();
@@ -218,7 +229,22 @@ namespace Emulation
 		Unlock();
 
 		Utility::Logging::instance().Info("OutputDevice set to %s",
-			m_OutputDevice == OutputDevice::ASID ? "ASID" : (m_OutputDevice == OutputDevice::USBSID ? "USBSID" : "RESID"));
+			m_OutputDevice == OutputDevice::ASID ? "ASID" :
+			m_OutputDevice == OutputDevice::USBSID ? "USBSID" :
+			m_OutputDevice == OutputDevice::HARDSID4U ? "HARDSID4U" : "RESID");
+	}
+
+	HardwareSID* ExecutionHandler::GetHardwareSID(OutputDevice inDevice) const
+	{
+		switch (inDevice)
+		{
+		case OutputDevice::USBSID:
+			return m_USBSID;
+		case OutputDevice::HARDSID4U:
+			return m_HardSID4U;
+		default:
+			return nullptr;
+		}
 	}
 
 	const ExecutionHandler::OutputDevice ExecutionHandler::GetOutputDevice() const
@@ -231,13 +257,15 @@ namespace Emulation
 		m_FeedCount++;
 		m_BytesFedCount += inByteCount;
 
+		HardwareSID* hardware_sid = GetHardwareSID(m_OutputDevice);
+
 		if (!m_IsStarted)
 		{
 			memset(inBuffer, 0, inByteCount);
 		}
-		else if (m_OutputDevice == OutputDevice::USBSID && m_USBSID != nullptr)
+		else if (hardware_sid != nullptr)
 		{
-			// The board makes the sound: feed frames by the wall clock, not by sample demand
+			// The board makes the sound: feed frames when it needs them, not by sample demand
 			memset(inBuffer, 0, inByteCount);
 
 			// Seconds of 16 bit audio this callback covers
@@ -246,13 +274,13 @@ namespace Emulation
 				? static_cast<double>((inByteCount >> 1) / m_OutputChannelCount) / sample_frequency
 				: 0.0;
 
-			const unsigned int frames_due = m_USBSID->FramesDue(m_CyclesPerFrame, callback_period);
+			const unsigned int frames_due = hardware_sid->FramesDue(m_CyclesPerFrame, callback_period);
 
 			for (unsigned int i = 0; i < frames_due; ++i)
 				CaptureNewFrame();
 
 			// Send writes the frame flush left in the driver buffer
-			m_USBSID->Flush();
+			hardware_sid->Flush();
 		}
 		else
 		{
@@ -345,6 +373,9 @@ namespace Emulation
 
 		if (m_USBSID != nullptr)
 			m_USBSID->SetPAL(inPALMode);
+
+		if (m_HardSID4U != nullptr)
+			m_HardSID4U->SetPAL(inPALMode);
 	}
 
 
@@ -391,6 +422,9 @@ namespace Emulation
 
 		if (m_USBSID != nullptr)
 			m_USBSID->SetSIDCount(sid_count);
+
+		if (m_HardSID4U != nullptr)
+			m_HardSID4U->SetSIDCount(sid_count);
 	}
 
 
@@ -816,9 +850,12 @@ namespace Emulation
 		// Attach memory to cpu
 		m_CPU->SetMemory(m_Memory);
 
+		// The main thread may switch the output while the frame is captured
+		HardwareSID* hardware_sid = GetHardwareSID(m_OutputDevice);
+
 		// Hardware output replays the cycle distance between writes: stamp writes on their real cycle.
 		// Other outputs keep the write stamped at the start of its instruction.
-		m_CPU->SetWriteOnLastCycle(m_OutputDevice == ExecutionHandler::OutputDevice::USBSID && m_USBSID != nullptr);
+		m_CPU->SetWriteOnLastCycle(hardware_sid != nullptr);
 
 		// Capture the frame (this will run the CPU )
 		// Capture the register blocks of all SIDs, SID n sits at $d400 + n * $20
@@ -923,13 +960,11 @@ namespace Emulation
 		// Do all writes to the SID and emulate cycles spend
 		int nCycle = 0;
 
-		const bool usbsid_output = m_OutputDevice == ExecutionHandler::OutputDevice::USBSID && m_USBSID != nullptr;
-
 		// No samples are needed while the board plays, skip the SID emulation
-		m_SkipSIDSimulation = usbsid_output;
+		m_SkipSIDSimulation = hardware_sid != nullptr;
 
-		if (usbsid_output)
-			m_USBSID->BeginFrame();
+		if (hardware_sid != nullptr)
+			hardware_sid->BeginFrame();
 
 		// Collect the writes of the frame, the extra SIDs need theirs before the first SID is clocked
 		m_FrameWrites.clear();
@@ -998,8 +1033,8 @@ namespace Emulation
 				m_ASID->WriteToSIDRegister(sid_index, sid_register, write.m_Value);
 
 			// Pass the cycle of the write within the frame, the board replays the exact spacing
-			if (usbsid_output)
-				m_USBSID->Write(sid_index, sid_register, write.m_Value, write.m_Cycle);
+			if (hardware_sid != nullptr)
+				hardware_sid->Write(sid_index, sid_register, write.m_Value, write.m_Cycle);
 		}
 
 		// Do the rest of the frame
@@ -1007,8 +1042,8 @@ namespace Emulation
 			m_ASID->SendToDevice();
 
 		// Close the frame at its full length, idle cycles after the last write carry into the following frame
-		if (usbsid_output)
-			m_USBSID->EndFrame(m_CyclesPerFrame);
+		if (hardware_sid != nullptr)
+			hardware_sid->EndFrame(m_CyclesPerFrame);
 
 		while (nCycle < (int)m_CyclesPerFrame)
 		{
@@ -1054,6 +1089,9 @@ namespace Emulation
 		// The region toggle changes the SID clock only, the board clock follows it
 		if (m_USBSID != nullptr)
 			m_USBSID->SetPAL(m_SIDProxy->GetEnvironment() == SID_ENVIRONMENT_PAL);
+
+		if (m_HardSID4U != nullptr)
+			m_HardSID4U->SetPAL(m_SIDProxy->GetEnvironment() == SID_ENVIRONMENT_PAL);
 
 		if(m_OutputDevice == ExecutionHandler::OutputDevice::ASID && m_ASID != nullptr)
 		{

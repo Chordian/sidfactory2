@@ -174,8 +174,8 @@ SETTINGS        F9                          F9                          Toggle 6
 
                 Ctrl + p                    Ctrl + p                    Toggle follow-play
 
-                Alt + o                     Alt + o                     Toggle output (reSID emulator, ASID or USBSID-Pico)
-                Alt + Shift + o             Alt + Shift + o             Select the SID(s) on the USBSID-Pico board(s) to play on
+                Alt + o                     Alt + o                     Toggle output (reSID emulator, ASID, USBSID-Pico or HardSID 4U)
+                Alt + Shift + o             Alt + Shift + o             Select the SID(s) to play on (USBSID-Pico or HardSID 4U)
 --------------------------------------------------------------------------------------------------------------------------------------
 SONGLIST        Up/Down                     Up/Down                     Move up or down in the songlist
                 Page Up/Down                Fn + Up/Down                Move several rows up/down in the songlist

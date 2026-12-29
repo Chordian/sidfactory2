@@ -42,7 +42,9 @@ configuration and the `x86` platform and build the solution. The executable land
 
 USBSID-Pico output needs the WinUSB driver on the "USBSID-Pico Data" interface of the board.
 Install it once with [Zadig](https://zadig.akeo.ie): Options, List All Devices, select
-"USBSID-Pico Data", select WinUSB and press Install Driver (or Replace Driver).
+"USBSID-Pico Data", select WinUSB and press Install Driver (or Replace Driver). HardSID 4U output
+needs the WinUSB driver on the HardSID (USB ID 6581:8580), installed the same way. It replaces
+HardSID's own driver, so other HardSID software may not find the device until that driver is restored.
 
 ### macOS
 
@@ -69,7 +71,7 @@ hand, unmount it and run `make dmg` for the final compressed image. Other target
 - `make universal`: only the universal executable `artifacts/SIDFactoryII`
 - `make clean`: remove the objects and the `artifacts` folder
 
-USBSID-Pico output needs no driver installation on macOS.
+USBSID-Pico and HardSID 4U output need no driver installation on macOS.
 
 A 'linux-style' binary for debugging is built from the root folder with the Homebrew SDL2
 instead:
@@ -134,6 +136,11 @@ in `/etc/udev/rules.d` and reload the rules:
 
     sudo udevadm control --reload-rules && sudo udevadm trigger
 
+HardSID 4U output needs the same for its USB device, for example with this rule in
+`/etc/udev/rules.d/69-hardsid4u.rules`:
+
+    SUBSYSTEM=="usb", ATTRS{idVendor}=="6581", ATTRS{idProduct}=="8580", MODE="0660", TAG+="uaccess"
+
 ## External dependencies
 
 ### PicoPNG
@@ -158,6 +165,28 @@ The driver needs libusb-1.0 and POSIX threads:
   driver to Win32. The board needs the WinUSB driver on its
   "USBSID-Pico Data" interface (install with [Zadig](https://zadig.akeo.ie)).
 
+### HardSID 4U output
+
+`SIDFactoryII/source/runtime/emulation/hardsid` is written from the protocol documentation and the
+reference implementation in https://github.com/pjthulin/hardsid4u by Jonas Thulin, who reverse
+engineered the protocol. It uses the same libusb as the USBSID-Pico driver. `hardsid4u_stream` builds
+the command stream, `hardsid4u` drives the device from a thread of its own.
+
+- The device plays the delays in the stream, its clock sets the tempo. The editor keeps
+  `Playback.HardSID4U.LeadTime` queued, or one callback of the audio device and a frame if that is longer.
+  A callback longer than a frame gets two frames, so that it may come late.
+- On macOS, expect playback to pause for about 0.25 seconds while a USBSID-Pico is being plugged in.
+- Delays and SIDs run at 1 MHz, measured on a device. To match a PAL or NTSC C64, `EndFrame` adjusts the
+  delay at the end of each frame, and `Write` converts the frequencies. Envelopes can not be converted, they
+  are 1.5% fast on PAL and 2.2% slow on NTSC.
+- The device needs time for each command: about 1.3 us for a delay, padding included, and 5.9 us for a
+  write with the delay before it. A long delay hides that time, short ones add up and slow down the
+  tempo. So writes are at least 6 cycles apart, and padding goes before the longest delay of a frame.
+- Never pad a block with `$ffff`: it is an escape prefix that makes the device stop playing after a
+  while. Its status still looks healthy then, only switching it off and on helps. The output
+  detects this by the speed at which the device takes the stream.
+- `tools/hardsid4u-sim` simulates the device, for a test and for running the editor without one.
+
 ### Multi SID drivers
 
 `SIDFactoryII/drivers/sf2driver11_05_2sid.prg`, `_3sid.prg` and `_4sid.prg` are built from one
@@ -181,6 +210,7 @@ track has fetched an order list entry a second time, or the driver state reports
 | reSID-fp | `SIDFactoryII/source/libraries/residfp` | GPL-2.0-or-later |
 | RtMidi | `SIDFactoryII/source/libraries/rtmidi` | MIT style |
 | USBSID-Pico driver | `SIDFactoryII/source/libraries/usbsid` | GPL-3.0-or-later, see `LICENSE` and `LICENSE-EXCEPTION` there |
+| HardSID 4U reset sequence | `SIDFactoryII/source/runtime/emulation/hardsid` | MIT, see `LICENSE-hardsid4u` there, shipped with the binaries |
 | libusb (macOS, Windows) | `libs/libusb` | LGPL-2.1-or-later, see `COPYING` there |
 | pthread layer for Windows | `libs/usbsid-windows` | GPL-3.0-or-later |
 

@@ -27,6 +27,7 @@ namespace Emulation
 {
 	class ASid;
 	class USBSid;
+	class HardSID4U;
 	class CPUmos6510;
 	class CPUMemory;
 	class SIDProxy;
@@ -152,6 +153,7 @@ namespace Editor
 		Emulation::SIDProxy* m_SIDProxy;
 		Emulation::ASid *m_ASID;
 		Emulation::USBSid *m_USBSID;
+		Emulation::HardSID4U *m_HardSID4U;
 		Emulation::ExecutionHandler* m_ExecutionHandler;
 		Emulation::FlightRecorder* m_FlightRecorder;
 

@@ -35,6 +35,8 @@ namespace Emulation
 	class SIDProxy;
 	class ASid;
 	class USBSid;
+	class HardSID4U;
+	class HardwareSID;
 	class FlightRecorder;
 
 	class ExecutionHandler : public Foundation::IAudioStreamFeeder
@@ -51,6 +53,7 @@ namespace Emulation
 			SIDProxy* pSIDProxy,
 			ASid* inASID,
 			USBSid* inUSBSID,
+			HardSID4U* inHardSID4U,
 			FlightRecorder* inFlightRecorder);
 		~ExecutionHandler();
 
@@ -133,12 +136,14 @@ namespace Emulation
 		{
 			RESID,
 			ASID,
-			USBSID
+			USBSID,
+			HARDSID4U
 		};
 
 		void SetOutputDevice(const OutputDevice device);
 		const OutputDevice GetOutputDevice() const;
 		USBSid* GetUSBSID() const { return m_USBSID; }
+		HardSID4U* GetHardSID4U() const { return m_HardSID4U; }
 
 	private:
 		enum class ActionType : int
@@ -177,6 +182,9 @@ namespace Emulation
 			int m_SampleCount = 0;
 			std::thread m_Thread;
 		};
+
+		// The output that plays on real SIDs by itself, nullptr if the device is not of that kind
+		HardwareSID* GetHardwareSID(OutputDevice inDevice) const;
 
 		void SimulateSID(int inDeltaCycles);
 		void SyncExtraSIDs();
@@ -251,6 +259,7 @@ namespace Emulation
 		CPUMemory* m_Memory;
 		ASid* m_ASID;
 		USBSid* m_USBSID;
+		HardSID4U* m_HardSID4U;
 
 		std::shared_ptr<Foundation::IMutex> m_Mutex;
 

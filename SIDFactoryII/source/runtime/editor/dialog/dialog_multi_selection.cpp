@@ -1,11 +1,11 @@
-#include "dialog_usbsid_boards.h"
+#include "dialog_multi_selection.h"
 
 #include "foundation/input/keyboard.h"
 #include "foundation/input/mouse.h"
 
 namespace Editor
 {
-	DialogUSBSIDSelection::DialogUSBSIDSelection(
+	DialogMultiSelection::DialogMultiSelection(
 		int inWidth,
 		const std::string& inCaption,
 		const std::vector<std::string>& inLabels,
@@ -29,7 +29,7 @@ namespace Editor
 	}
 
 
-	bool DialogUSBSIDSelection::ConsumeInput(const Foundation::Keyboard& inKeyboard, const Foundation::Mouse& inMouse)
+	bool DialogMultiSelection::ConsumeInput(const Foundation::Keyboard& inKeyboard, const Foundation::Mouse& inMouse)
 	{
 		for (const auto& key_event : inKeyboard.GetKeyEventList())
 		{
@@ -52,7 +52,7 @@ namespace Editor
 	}
 
 
-	std::vector<std::string> DialogUSBSIDSelection::MakeLines(const std::vector<std::string>& inLabels, const std::vector<bool>& inMarked)
+	std::vector<std::string> DialogMultiSelection::MakeLines(const std::vector<std::string>& inLabels, const std::vector<bool>& inMarked)
 	{
 		std::vector<std::string> lines;
 
@@ -63,13 +63,13 @@ namespace Editor
 	}
 
 
-	std::string DialogUSBSIDSelection::MakeLine(const std::string& inLabel, bool inMarked)
+	std::string DialogMultiSelection::MakeLine(const std::string& inLabel, bool inMarked)
 	{
 		return std::string(inMarked ? "[x] " : "[ ] ") + inLabel;
 	}
 
 
-	void DialogUSBSIDSelection::Confirm(unsigned int inCursorIndex)
+	void DialogMultiSelection::Confirm(unsigned int inCursorIndex)
 	{
 		std::vector<bool> rows = m_Marked;
 		bool any_marked = false;
