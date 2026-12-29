@@ -19,6 +19,9 @@
 # Make a complete distribution:
 #   make dist
 #
+# Make an executable that finds a simulated HardSID 4U, see tools/hardsid4u-sim:
+#   make hardsid4u-sim
+#
 # Clean build artifacts:
 #   make clean
 #
@@ -126,6 +129,16 @@ $(ARTIFACTS_FOLDER)/color_schemes \
 $(ARTIFACTS_FOLDER)/config/config.ini
 	$(CC) $(OBJ) $(LIBUSB_OBJ) $(LINKER_FLAGS) -o $(EXE)
 
+# Same objects, linked with a simulated HardSID 4U instead of libusb
+SIM_OBJ=tools/hardsid4u-sim/fake_libusb.o
+-include $(SIM_OBJ:.o=.d)
+
+.PHONY: hardsid4u-sim
+hardsid4u-sim: $(EXE)_hardsid4u_sim
+
+$(EXE)_hardsid4u_sim: $(EXE) $(SIM_OBJ)
+	$(CC) $(OBJ) $(SIM_OBJ) $(filter-out -lusb-1.0,$(LINKER_FLAGS)) -o $@
+
 $(ARTIFACTS_FOLDER)/drivers: $(PROJECT_ROOT)/drivers
 	cp -r $(PROJECT_ROOT)/drivers $(ARTIFACTS_FOLDER)
 
@@ -165,7 +178,7 @@ $(DIST_FOLDER):
 .PHONY: clean
 clean:
 	rm ${OBJ} || true
-	rm -f $(OBJ:.o=.d)
+	rm -f $(OBJ:.o=.d) $(SIM_OBJ) $(SIM_OBJ:.o=.d)
 	rm -rf $(ARTIFACTS_FOLDER) || true
 
 # Local development specific
