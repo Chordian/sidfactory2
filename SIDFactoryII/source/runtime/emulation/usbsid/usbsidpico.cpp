@@ -29,6 +29,9 @@ namespace Emulation
 		// Waits above this are shortened while the board lags
 		const uint64_t CATCH_UP_MIN_WAIT = 4096;
 
+		// Frames in the driver ring that are no lag yet, a large audio buffer raises this
+		const unsigned int CATCH_UP_MIN_FRAMES = 2;
+
 		// Frames fed in one call at most: one callback period plus one, never below this
 		const unsigned int PACE_MIN_CAP_FRAMES = 3;
 		// Lag that restarts pacing, at least twice the cap
@@ -103,6 +106,7 @@ namespace Emulation
 		, m_PaceRunning(false)
 		, m_PaceStart(std::chrono::steady_clock::now())
 		, m_PacedCycles(0.0)
+		, m_CatchUpFrames(CATCH_UP_MIN_FRAMES)
 	{
 		const ConfigFile& config = Global::instance().GetConfig();
 
@@ -544,9 +548,13 @@ namespace Emulation
 
 		// A large audio buffer calls less often and needs more frames per call
 		const double period_frames = inCallbackPeriod > 0.0 ? inCallbackPeriod * clock_rate / inCyclesInFrame : 0.0;
+		const unsigned int callback_frames = static_cast<unsigned int>(std::ceil(period_frames)) + 1;
 		// Parentheses block the max macro of windows.h
-		const unsigned int max_frames = (std::max)(PACE_MIN_CAP_FRAMES, static_cast<unsigned int>(std::ceil(period_frames)) + 1);
+		const unsigned int max_frames = (std::max)(PACE_MIN_CAP_FRAMES, callback_frames);
 		const double restart_frames = (std::max)(PACE_RESTART_FRAMES, 2.0 * max_frames);
+
+		// One call queues all these frames at once, they are no sign of a lagging board
+		m_CatchUpFrames = (std::max)(CATCH_UP_MIN_FRAMES, callback_frames);
 
 		if (!m_PaceRunning)
 		{
@@ -599,11 +607,11 @@ namespace Emulation
 
 		m_LastFrameTime = now;
 
-		// More than two frames waiting in the driver ring: the board lags behind the timeline
+		// More frames waiting in the driver ring than one callback queues: the board lags behind the timeline
 		for (BoardState& state : m_BoardStates)
 		{
 			const int ring_used = state.m_RingCapacity - m_Manager->RingFreeBytes(state.m_LogicalSID);
-			state.m_CatchUp = state.m_LastBatchSize > 0 && ring_used > 0 && static_cast<size_t>(ring_used) > 2 * state.m_LastBatchSize;
+			state.m_CatchUp = state.m_LastBatchSize > 0 && ring_used > 0 && static_cast<size_t>(ring_used) > m_CatchUpFrames * state.m_LastBatchSize;
 		}
 	}
 

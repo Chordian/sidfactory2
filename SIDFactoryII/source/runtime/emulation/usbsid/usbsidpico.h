@@ -139,5 +139,6 @@ namespace Emulation
 		bool m_PaceRunning;
 		std::chrono::steady_clock::time_point m_PaceStart;
 		double m_PacedCycles;		// Emulated cycles handed out since m_PaceStart
+		unsigned int m_CatchUpFrames;	// Frames waiting in a driver ring above which its board lags
 	};
 }
