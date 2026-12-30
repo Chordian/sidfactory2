@@ -19,7 +19,7 @@
 # Make a complete distribution:
 #   make dist
 #
-# Build the PDF user manual:
+# Build the PDF user manual (requires asciidoctor-pdf):
 #   make docs
 #
 # Clean build artifacts:
@@ -51,7 +51,7 @@ CC_FLAGS=$(shell sdl2-config --cflags) -I$(SOURCE) -D_SF2_$(PLATFORM) -D_BUILD_N
 LINKER_FLAGS=$(shell sdl2-config --libs) -lstdc++ -flto
 
 # USBSID-Pico driver
-# Goals clean and ubuntu (build in a container) need no host libraries
+# Goals clean, docs and ubuntu (build in a container) need no host libraries
 ifneq ($(filter-out clean docs ubuntu,$(or $(MAKECMDGOALS),all)),)
   ifneq ($(shell pkg-config --exists libusb-1.0 && echo found),found)
     $(error libusb-1.0 and pkg-config are required for USBSID-Pico output, see DEVELOPMENT.md)
@@ -132,23 +132,25 @@ $(ARTIFACTS_FOLDER)/config:
 # Build the PDF user manual from the AsciiDoc sources
 .PHONY: docs
 docs:
+	mkdir -p $(ARTIFACTS_FOLDER)/documentation
 	asciidoctor-pdf --failure-level WARN \
 		-a pdf-theme=documentation/manual/theme.yml \
-		-o dist/documentation/user_manual.pdf \
+		-o $(ARTIFACTS_FOLDER)/documentation/user_manual.pdf \
 		documentation/manual/manual.adoc
 
 # Create a distribution folder with executables and resources
 .PHONY: dist
-dist: $(EXE) $(DIST_FOLDER)
+dist: $(EXE) $(DIST_FOLDER) docs
 	strip $(EXE)
 	mv $(EXE) $(DIST_FOLDER)
-	mkdir -p ${DIST_FOLDER}/config
+	mkdir -p ${DIST_FOLDER}/config ${DIST_FOLDER}/documentation
 	mv $(ARTIFACTS_FOLDER)/drivers $(DIST_FOLDER)
 	mv $(ARTIFACTS_FOLDER)/overlay $(DIST_FOLDER)
 	mv $(ARTIFACTS_FOLDER)/color_schemes $(DIST_FOLDER)
 	mv $(ARTIFACTS_FOLDER)/config $(DIST_FOLDER)
 	cp -r $(PROJECT_ROOT)/music $(DIST_FOLDER)
-	cp -r dist/documentation $(DIST_FOLDER)
+	cp $(ARTIFACTS_FOLDER)/documentation/user_manual.pdf $(DIST_FOLDER)/documentation
+	cp resources/user.default.ini $(DIST_FOLDER)/documentation
 	cp $(PROJECT_ROOT)/COPYING $(DIST_FOLDER)
 
 $(ARTIFACTS_FOLDER):
@@ -162,7 +164,6 @@ clean:
 	rm ${OBJ} || true
 	rm -f $(OBJ:.o=.d)
 	rm -rf $(ARTIFACTS_FOLDER) || true
-	rm -f dist/documentation/user_manual.pdf
 
 # Local development specific
 

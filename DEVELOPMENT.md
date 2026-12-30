@@ -50,9 +50,13 @@ Prerequisites:
 
 - Xcode command line tools: `xcode-select --install`
 - [Homebrew](https://brew.sh)
-- git, gnu-sed, librsvg (`rsvg-convert` for the icon) and pandoc (the keys document):
+- git, gnu-sed and librsvg (`rsvg-convert` for the icon):
 
-      brew install git gnu-sed librsvg pandoc
+      brew install git gnu-sed librsvg
+- [Ruby](https://www.ruby-lang.org/) with `asciidoctor-pdf` (the PDF manual; macOS ships with
+  Ruby):
+
+      sudo gem install --no-document asciidoctor-pdf
 
 SDL2 (`macos/App/Contents/Frameworks/SDL2.framework`) and libusb (`libs/libusb`) come with the
 repository. To build:
@@ -112,6 +116,10 @@ demo tune. For a distribution folder `artifacts/SIDFactoryII_LINUX_ALSA_<build>`
 stripped executable, music and documentation:
 
     make dist
+
+`make dist` builds the PDF user manual too, which requires Ruby with the `asciidoctor-pdf` gem
+(`sudo gem install --no-document asciidoctor-pdf`). `make docs` builds only the manual, into
+`artifacts/documentation/`.
 
 Options, passed on the `make` command line:
 

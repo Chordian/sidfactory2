@@ -1,0 +1,3 @@
+[tools]
+asciidoctorj = "latest"
+ruby = "3.4"

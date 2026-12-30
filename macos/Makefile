@@ -6,11 +6,11 @@ BUILD_NR=$(shell git show --no-patch --format='%cs').$(shell git rev-parse --sho
 BUILD_NR_TARGET=$(BUILD_NR).$(TARGET)
 
 # Sources
+REPO_ROOT=..
 PROJECT_ROOT=../SIDFactoryII
 SOURCE=$(PROJECT_ROOT)/source
 SRC_TMP=$(PROJECT_ROOT)/main.cpp $(shell find $(SOURCE) -name "*.cpp")
 SRC=$(patsubst %miniz_tester.cpp,,$(SRC_TMP))
-DOCS=../dist/documentation
 
 # Vendored libusb for the USBSID-Pico driver
 LIBUSB_ROOT=../libs/libusb
@@ -38,6 +38,17 @@ DMG_TITLE=$(APP_NAME)
 DMG_SIZE=25600
 ICONSET=$(ARTIFACTS_FOLDER)/$(APP_NAME).iconset
 ICONS=$(ARTIFACTS_FOLDER)/$(APP_NAME).icns
+
+# Documentation folder collected for the DMG, built from the AsciiDoc sources
+DOCS=$(ARTIFACTS_FOLDER)/documentation
+
+$(DOCS):
+	mkdir -p $(DOCS)
+	asciidoctor-pdf --failure-level WARN \
+		-a pdf-theme=$(REPO_ROOT)/documentation/manual/theme.yml \
+		-o $(DOCS)/user_manual.pdf \
+		$(REPO_ROOT)/documentation/manual/manual.adoc
+	cp $(REPO_ROOT)/resources/user.default.ini $(DOCS)
 
 CC=clang++
 
@@ -147,7 +158,7 @@ $(DMG):
 	./make_dmg.sh
 
 # Collect the contents of the DMG
-$(DMG_CONTENTS): $(APP) $(EXE_SF2C)
+$(DMG_CONTENTS): $(APP) $(EXE_SF2C) $(DOCS)
 	rm -rf $(DMG_CONTENTS)
 	mkdir -p $(DMG_CONTENTS)/$(APP_NAME)
 	mv $(APP) $(DMG_CONTENTS)

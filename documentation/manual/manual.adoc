@@ -2,8 +2,12 @@
 //
 // Build the PDF with (output overwrites the distributed manual):
 //
-//   asciidoctor-pdf --failure-level WARN \
-//     -a pdf-theme=theme.yml -o dist/documentation/user_manual.pdf \
+//   make docs   (from the repository root; requires asciidoctor-pdf)
+//
+// or directly:
+//
+//   asciidoctor-pdf --failure-level WARN -a pdf-theme=theme.yml \
+//     -o artifacts/documentation/user_manual.pdf \
 //     documentation/manual/manual.adoc
 //
 = SID Factory II User Manual
