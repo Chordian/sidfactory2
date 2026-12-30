@@ -3,11 +3,37 @@
 # Extends the built-in default theme; only overrides are listed.
 extends: default
 
+font:
+  catalog:
+    merge: true
+    Noto Sans:
+      normal: GEM_FONTS_DIR/notosans-regular-subset.ttf
+      bold: GEM_FONTS_DIR/notosans-bold-subset.ttf
+      italic: GEM_FONTS_DIR/notosans-italic-subset.ttf
+      bold_italic: GEM_FONTS_DIR/notosans-bold_italic-subset.ttf
+
 title-page:
-  align: center
+  text-align: center
+  font-family: Noto Sans
   title:
-    font-size: 30
-    margin-top: 120
+    top: 20%
+    font-size: 60
+    font-color: 003399
+    line-height: 1.1
+  subtitle:
+    font-size: 40
+    font-style: normal
+    font-color: 000000
+    margin-top: 4
+  authors:
+    margin-top: 150
+    font-size: 11
+    font-color: 7F7F7F
+    delimiter: "<br>"
+  revision:
+    margin-top: 24
+    font-size: 11
+    font-color: 7F7F7F
 
 heading:
   font-color: $base-font-color

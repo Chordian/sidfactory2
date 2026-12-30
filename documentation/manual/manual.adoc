@@ -7,10 +7,16 @@
 // or directly:
 //
 //   asciidoctor-pdf --failure-level WARN -a pdf-theme=theme.yml \
-//     -o artifacts/documentation/user_manual.pdf \
+//     -o documentation/manual/user_manual.pdf \
 //     documentation/manual/manual.adoc
 //
-= SID Factory II User Manual
+= SID Factory II: User Manual
+:authors: Editor coded by Thomas Egeskov Petersen; \
+Mac version by Michel de Bree; \
+ASID implementation by Thomas Jansson; \
+USBSID-Pico support by LouD; \
+Manual written by Jens-Christian Huus
+:revdate: Last updated {localdate}
 :doctype: book
 :toc:
 :toclevels: 2

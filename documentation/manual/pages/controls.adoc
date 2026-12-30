@@ -151,7 +151,7 @@ insert and delete while also altering the size of the sequence.
 row while also altering the size of the sequence.
 * *Space* to erase an instrument or command value, or for a --- (gate
 off) event.
-* *Shift+Space* for a +++ (gate on) event.
+* *Shift+Space* for a {plus}{plus}{plus} (gate on) event.
 * *Shift+Enter* toggles a ** (tie note) on and off.
 * *Ctrl+Space* erases an entire row (i.e. the instrument, command
 and note).

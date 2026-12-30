@@ -1,9 +1,11 @@
-This chapter documents the available music drivers and the meaning of the
-values in their data tables. Driver files are named
-_sf2driver<major>_<minor>.prg_ and, for multi SID variants,
-_sf2driver<major>_<minor>_<sids>sid.prg_.
+== Drivers
 
-Some versions also exist as point revisions, marked with an extra _01_
+The following chapters document the available music drivers and the meaning
+of the values in their data tables. Driver files are named
+`+sf2driver<major>_<minor>.prg+` and, for multi SID variants,
+`+sf2driver<major>_<minor>_<sids>sid.prg+`.
+
+Some versions also exist as point revisions, marked with an extra `+_01+`
 in the file name (e.g. _sf2driver11_04_01.prg_). The drivers folder also
 contains _sf2driver_np20_00.prg_, a special driver used when converting
 tunes from JCH’s NewPlayer 20 (see the Converting chapter).
@@ -95,31 +97,31 @@ luxury driver with the most features and table data.
 | Set instrument ADSR
 | Lasts until a different instrument is used
 
-| Ta -- XX
+| Ta \-- XX
 | Filter program
 | XX = table index
 
-| Tb -- XX
+| Tb \-- XX
 | Wave program
 | XX = table index
 
-| Tc -- XX
+| Tc \-- XX
 | Pulse program *(11.02)*
 | XX = table index
 
-| Td -- XX
+| Td \-- XX
 | Tempo program *(11.02)*
 | XX = table index
 
-| Te -- X
+| Te \-- X
 | Main volume *(11.02)*
 | X = 0-f main volume
 
-| Tf -- XX
+| Tf \-- XX
 | Increase demo value
 | XX = amount (use this for timing demo parts)
 
-| T — 11.04
+| T
 | Note delay *(11.04)*
 | T = 0-f ticks
 |===
@@ -153,7 +155,7 @@ luxury driver with the most features and table data.
 | Add to pulse
 | XXX = add to pulse width; YY = number of frames (when YY is done it goes to the next row)
 
-| 7f -- XX
+| 7f \-- XX
 | Jump to index
 | XX = table index (jumping to own index will end the program)
 |===
@@ -172,7 +174,7 @@ luxury driver with the most features and table data.
 | Add to cutoff
 | XXX = add to cutoff; YY = number of frames (when YY is done it goes to the next row)
 
-| 7f -- XX
+| 7f \-- XX
 | Jump to index
 | XX = table index (jumping to own index will end the program)
 |===
@@ -394,7 +396,7 @@ durations of gate off, but also has a greater chance of instability.
 | Add to pulse
 | XXX = add to pulse width; YY = number of frames (when YY is done it goes to the next row)
 
-| 7f -- XX
+| 7f \-- XX
 | Jump to index
 | XX = table index (jumping to own index will end the program)
 |===
@@ -413,7 +415,7 @@ durations of gate off, but also has a greater chance of instability.
 | Add to cutoff
 | XXX = add to cutoff; YY = number of frames (when YY is done it goes to the next row)
 
-| 7f -- XX
+| 7f \-- XX
 | Jump to index
 | XX = table index (jumping to own index will end the program)
 |===

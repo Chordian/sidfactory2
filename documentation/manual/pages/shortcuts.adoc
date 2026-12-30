@@ -132,8 +132,8 @@ key.
 | Caps Lock | Caps Lock | Lock/unlock hearing the notes you're typing
 | Space | Space | Clear hexadecimal value or apply gate off (---)
 | Ctrl + Space | Ctrl + Space | Clear entire row in the sequence
-| Shift + Space | Shift + Space | Apply gate on (+++)
-| Ctrl + Shift + Up/Down | Ctrl + Shift + Up/Down | Fill gate on (+++) upwards/downwards (until note or boundary)
+| Shift + Space | Shift + Space | Apply gate on ({plus}{plus}{plus})
+| Ctrl + Shift + Up/Down | Ctrl + Shift + Up/Down | Fill gate on ({plus}{plus}{plus}) upwards/downwards (until note or boundary)
 | Shift + Enter | Shift + Enter | Toggle tie note (**)
 | Insert | Shift + Backspace | Insert row in sequence (size is unaltered)
 | Ctrl + Insert | Ctrl + Shift + Backspace | Insert row in sequence (size is increased)
@@ -190,6 +190,7 @@ key.
 | Ctrl + F7 | Ctrl + F7 | Select the next color scheme
 | Ctrl + p | Ctrl + p | Toggle follow-play
 | Alt + o | Alt + o | Toggle output (reSID emulator, ASID or USBSID-Pico)
+| Alt + Shift + o | Alt + Shift + o | Select the SID(s) on the USBSID-Pico board(s) to play on
 |===
 
 === Song list

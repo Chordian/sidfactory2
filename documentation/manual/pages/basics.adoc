@@ -98,12 +98,12 @@ a piano like this:
 image:image5.png[Screenshot 5,width=243,height=137]
 
 You can replace with --- (gate off) with *Space* or with
-+++ (gate on) with *Shift+Space*. SID Factory II
+{plus}{plus}{plus} (gate on) with *Shift+Space*. SID Factory II
 thus adheres to the same gate on/off system that JCH’s C64 editor did.
 This is different from how GoatTracker and CheeseCutter handles it. The
-SID chip uses an https://en.wikipedia.org/wiki/Envelope_(music)[ADSR
+SID chip uses an link:++https://en.wikipedia.org/wiki/Envelope_(music)++[ADSR
 envelope] to control the amplitude of each voice. If there are
-+++ below the note, the amplitude is attacked, decayed
+{plus}{plus}{plus} below the note, the amplitude is attacked, decayed
 and sustained. Changing to --- later releases it.
 
 Using this gate system can sometimes be more work than the simpler gate
@@ -253,9 +253,9 @@ something you would want to avoid.
 
 === Tables
 
-Each driver available to SID Factory II has a text file in a sub folder
-called _documentation_, explaining all the tables. You can also just hit
-*F12* to open an overlay with this information.
+The tables of each driver available to SID Factory II are explained in the
+driver chapters of this manual. You can also just hit *F12* to open an
+overlay with this information.
 
 Actually navigating the tables is as simple as using the cursor keys,
 tab across the tracks and tables, or clicking a table to enter that
@@ -423,7 +423,7 @@ values a few frames before the next note triggers. How to design hard
 restart in a player varies a lot depending on the creator, but in SID
 Factory II, most drivers that use it triggers the effect exactly two
 frames before. Say you trigger a note and keep it gated on with
-+++ rows for a few rows, adding up to a total of 15
+{plus}{plus}{plus} rows for a few rows, adding up to a total of 15
 frames. The note is first triggered with the ADSR defined in the
 instrument. After 13 of its 15 frames have passed, the hard restart
 takes over. It gates off and applies a different set of ADSR. Depending
@@ -505,9 +505,9 @@ ____
 type SYS4093.
 ____
 
-In each build archive, there is a sub folder called _documentation_
-where the details of each driver are listed and what the values in each
-table mean. You can also just hit *F12* to open an overlay.
+The details of each driver, and what the values in each table mean, are
+listed in the driver chapters of this manual. You can also just hit *F12*
+to open an overlay.
 
 Currently, the following drivers are available for SID Factory II:
 
@@ -632,7 +632,7 @@ new ColorScheme.Name and .Filename lines in _config.ini_ too.
 _If you manage to create a nice color scheme, consider sending it to us
 for future inclusion._
 
-_*Note:* Custom color schemes are not supported on macOS yet._
+*Note:* _Custom color schemes are not supported on macOS yet._
 
 === Packing
 

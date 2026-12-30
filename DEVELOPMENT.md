@@ -251,9 +251,8 @@ further work is necessary in the master branch, so:
 - Basic functionality is tested (with the latest master branch merged into it)
 - The changelog in `README.md` is updated
 - Config file changes are documented in `config.ini` and `user.default.ini`
-- Key mappings that have changed are documented in `notes.txt`
-- The user manual (Word document) is **not** updated, because it is a binary
-  file that can not be automatically merged.
+- The user manual sources in `documentation/manual` are updated, including key
+  mappings that have changed (`controls.adoc` and `shortcuts.adoc`)
 - Build files (Makefiles/Windows batch file) are updated when needed.
 
 ## Releases
