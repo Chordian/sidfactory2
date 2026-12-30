@@ -64,8 +64,7 @@ repository. To build:
     cd macos
     make raw
 
-This compiles a universal binary (x86_64 for macOS 10.11 and up, arm64 for macOS 11 and up),
-packages `SIDFactoryII.app` and writes a read-write disk image
+This compiles a universal binary for macOS, packages `SIDFactoryII.app` and writes a read-write disk image
 `artifacts/SIDFactoryII_macOS_<build>-RAW.dmg`. For a release, mount it, lay out the window by
 hand, unmount it and run `make dmg` for the final compressed image. Other targets in
 `macos/Makefile`:
