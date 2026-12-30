@@ -1,0 +1,36 @@
+// SID Factory II user manual — master document.
+//
+// Build the PDF with (output overwrites the distributed manual):
+//
+//   asciidoctor-pdf --failure-level WARN \
+//     -a pdf-theme=theme.yml -o dist/documentation/user_manual.pdf \
+//     documentation/manual/manual.adoc
+//
+= SID Factory II User Manual
+:doctype: book
+:toc:
+:toclevels: 2
+:sectnums:
+:imagesdir: images
+:xrefstyle: short
+
+include::pages/introduction.adoc[]
+
+include::pages/basics.adoc[]
+
+include::pages/controls.adoc[]
+
+include::pages/shortcuts.adoc[]
+
+include::pages/drivers.adoc[]
+
+include::pages/converting.adoc[]
+
+include::pages/faq.adoc[]
+
+[appendix]
+== Afterword
+
+We hope you'll have a lot of fun composing. Enjoy! =)
+
+_- The SF2 Team_

@@ -1,0 +1,16 @@
+---
+# AsciiDoc PDF theme for the SID Factory II user manual.
+# Extends the built-in default theme; only overrides are listed.
+extends: default
+
+title-page:
+  align: center
+  title:
+    font-size: 30
+    margin-top: 120
+
+heading:
+  font-color: $base-font-color
+
+link:
+  font-color: 0000EE

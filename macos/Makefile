@@ -147,13 +147,12 @@ $(DMG):
 	./make_dmg.sh
 
 # Collect the contents of the DMG
-$(DMG_CONTENTS): $(APP) $(EXE_SF2C) $(ARTIFACTS_FOLDER)/keys.html
+$(DMG_CONTENTS): $(APP) $(EXE_SF2C)
 	rm -rf $(DMG_CONTENTS)
 	mkdir -p $(DMG_CONTENTS)/$(APP_NAME)
 	mv $(APP) $(DMG_CONTENTS)
 	cp -r $(DOCS)/ $(DMG_CONTENTS)/$(APP_NAME)/documentation
 	cp $(PROJECT_ROOT)/COPYING $(DMG_CONTENTS)
-	mv $(ARTIFACTS_FOLDER)/keys.html $(DMG_CONTENTS)/$(APP_NAME)/documentation
 	cp -r Install.txt $(DMG_CONTENTS)
 	cp -r $(PROJECT_ROOT)/music/ ${DMG_CONTENTS}/$(APP_NAME)/music
 	cp -r $(PROJECT_ROOT)/drivers ${DMG_CONTENTS}/$(APP_NAME)/drivers
@@ -179,10 +178,6 @@ $(ICONS): icon.svg $(ARTIFACTS_FOLDER)
 	cp $(ICONSET)/icon_512x512.png $(ICONSET)/icon_256x256@2x.png
 	iconutil -c icns -o $@ $(ICONSET)
 	rm -rf $(ICONSET)
-
-# Create html from markdown documentation
-$(ARTIFACTS_FOLDER)/%.html: %.md
-	pandoc $< -c github.css --toc --standalone --self-contained --metadata title="$(APP_NAME) Keys (macOS)" -o $@
 
 $(ARTIFACTS_FOLDER):
 	mkdir -p $@

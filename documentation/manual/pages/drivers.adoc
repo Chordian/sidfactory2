@@ -1,0 +1,534 @@
+This chapter documents the available music drivers and the meaning of the
+values in their data tables. Driver files are named
+_sf2driver<major>_<minor>.prg_ and, for multi SID variants,
+_sf2driver<major>_<minor>_<sids>sid.prg_.
+
+== Driver 11 – The Standard
+
+The original default driver, loaded when you start the editor. It is the
+luxury driver with the most features and table data.
+
+=== Versions
+
+* *11.00*: The original default driver
+* *11.01*: Also includes the fret slide command
+* *11.02*: Also includes the pulse table index, tempo table index and main volume commands
+* *11.03*: Also includes additional filter enable flag
+* *11.04*: Also includes note event delay
+* *11.05*: Fret slide removed, HR table size decreased from 16 to 8 rows, skip pulse reset flag added
+
+=== Instruments
+
+[cols="1,4"]
+|===
+| Byte | Content
+
+| 0 | AD
+| 1 | SR
+| 2 | Flags (see below)
+| 3 | Filter table index
+| 4 | Pulse table index
+| 5 | Wave table index
+|===
+
+==== Flags
+
+[cols="2,8"]
+|===
+| Value | Meaning
+
+| 80
+| Enable hard restart
+
+| 40
+| Start filter program (filter table index in byte 3 is then used)
+
+| 20
+| *11.03*: Enable filter on channel (combined with bitmask set in filter program)
+
+| 10
+| Oscillator reset (waveform 09 is used in the first frame of a note)
+
+| 08
+| Skip resetting the pulse program on note on, unless the instrument is being set explicitly
+
+| 0X
+| Hard restart table index (0-7)
+|===
+
+=== Commands
+
+[cols="3,3,6"]
+|===
+| Command | Function | Parameters
+
+| T0 XX YY
+| Slide up/down
+| XXYY = 16-bit speed
+
+| T1 XX YY
+| Vibrato
+| XX = frequency, YY = amplitude (use smaller amplitude values for stronger vibrato)
+
+| T2 XX YY
+| Portamento
+| XXYY = 16-bit speed (use 02 80 00 to disable a portamento running wild)
+
+| T3 XX YY
+| Arpeggio
+| XX = arpeggio speed, YY = arpeggio table index (use this for chords)
+
+| T4 XX YY
+| Fret slide *(11.01–11.04)*
+| XX = 00-7f speed up, 80-ff speed down; YY = semitones to slide
+
+| T8 XX YY
+| Set local ADSR
+| Lasts until the next note is triggered
+
+| T9 XX YY
+| Set instrument ADSR
+| Lasts until a different instrument is used
+
+| Ta -- XX
+| Filter program
+| XX = table index
+
+| Tb -- XX
+| Wave program
+| XX = table index
+
+| Tc -- XX
+| Pulse program *(11.02)*
+| XX = table index
+
+| Td -- XX
+| Tempo program *(11.02)*
+| XX = table index
+
+| Te -- X
+| Main volume *(11.02)*
+| X = 0-f main volume
+
+| Tf -- XX
+| Increase demo value
+| XX = amount (use this for timing demo parts)
+
+| T — 11.04
+| Note delay *(11.04)*
+| T = 0-f ticks
+|===
+
+=== Wave
+
+[cols="3,3,6"]
+|===
+| Value | Function | Parameters
+
+| XX YY
+| Waveform/semitones
+| XX = waveform; YY = 00-7f semitones added to note in sequence, 80-df absolute semitone value (use for e.g. drums)
+
+| 7f XX
+| Jump to index
+| XX = table index
+|===
+
+=== Pulse
+
+[cols="3,3,6"]
+|===
+| Value | Function | Parameters
+
+| 8X XX YY
+| Set pulse width
+| XXX = pulse width; YY = number of frames (when YY is done it goes to the next row)
+
+| 0X XX YY
+| Add to pulse
+| XXX = add to pulse width; YY = number of frames (when YY is done it goes to the next row)
+
+| 7f -- XX
+| Jump to index
+| XX = table index (jumping to own index will end the program)
+|===
+
+=== Filter
+
+[cols="3,3,6"]
+|===
+| Value | Function | Parameters
+
+| XY YY RB
+| Set filter (if X > 8)
+| X = passband (9-F); YYY = 12-bit cutoff; R = resonance; B = channel select bitmask
+
+| 0X XX YY
+| Add to cutoff
+| XXX = add to cutoff; YY = number of frames (when YY is done it goes to the next row)
+
+| 7f -- XX
+| Jump to index
+| XX = table index (jumping to own index will end the program)
+|===
+
+=== Arpeggio
+
+[cols="2,4,6"]
+|===
+| Value | Function | Parameters
+
+| XX
+| Arpeggio (if XX < 70)
+| XX = semitones to add
+
+| 7X
+| Jump to index
+| X = relative index
+|===
+
+Example:
+
+....
+00: 0c
+01: 07 *1
+02: 04 *2
+03: 00
+04: 71 (jump to *1 if called with command 03 00 00; jump to *2 if called with command 03 00 01)
+....
+
+=== Known bugs
+
+None.
+
+== Driver 12 – The Barber
+
+An extremely simple driver that can only do the most basic effects.
+
+=== Versions
+
+* *12.00*: An extremely simple driver that can only do the most basic effects
+
+=== Instruments
+
+[cols="1,5"]
+|===
+| Byte | Content
+
+| 0 | AD
+| 1 | SR
+| 2 | Waveform
+| 3 | Pulse width XY — X = middle 4 bits of pw, Y = top 4 bits of pw (i.e. 12-bit pulse width)
+|===
+
+=== Commands
+
+[cols="2,3,7"]
+|===
+| Command | Function | Parameters
+
+| 0X XX
+| Slide up
+| XXX = 12-bit speed
+
+| 1X XX
+| Slide down
+| XXX = 12-bit speed
+
+| 2X Y
+| Vibrato
+| X = frequency, Y = amplitude
+|===
+
+=== Known bugs
+
+None.
+
+== Driver 13 – The Hubbard Experience
+
+A driver that emulates the sound of Rob Hubbard's driver.
+
+=== Versions
+
+* *13.00*: A driver that emulates the sound of Rob Hubbard's driver
+
+=== Instruments
+
+[cols="1,5"]
+|===
+| Byte | Content
+
+| 0 | AD
+| 1 | SR
+| 2 | Waveform
+| 3 | Pulse width XY — X = pulsating speed, Y = high nibble start pulse width (Y00)
+| 4 | Pulse sweep range
+| 5 | Flags (see below)
+| 6 | Arp properties XY — X = regularity, Y = speed
+|===
+
+==== Flags
+
+[cols="2,8"]
+|===
+| Value | Meaning
+
+| 8X
+| Alternate arpeggio — X = semitones added (remember to also set byte 6 in the instrument)
+
+| 40
+| Dive effect
+
+| 20
+| Ignore order list transposition
+
+| 10
+| Add noise in the beginning of note
+|===
+
+=== Commands
+
+[cols="2,3,7"]
+|===
+| Command | Function | Parameters
+
+| 0X XX
+| Slide up
+| XXX = 12-bit speed
+
+| 1X XX
+| Slide down
+| XXX = 12-bit speed
+
+| 2X Y
+| Vibrato
+| X = frequency, Y = amplitude
+|===
+
+=== Known bugs
+
+None.
+
+== Driver 14 – The Experiment
+
+An experimental version of the standard driver. It allows for very short
+durations of gate off, but also has a greater chance of instability.
+
+=== Versions
+
+* *14.00*: This driver has an experimental approach to writing to the SID. It allows for very short durations of gate off but also has a greater chance of instability
+
+=== Instruments
+
+[cols="1,5"]
+|===
+| Byte | Content
+
+| 0 | AD
+| 1 | SR
+| 2 | Flags (see below)
+| 3 | Filter table index
+| 4 | Pulse table index
+| 5 | Wave table index
+|===
+
+==== Flags
+
+[cols="2,8"]
+|===
+| Value | Meaning
+
+| 80
+| Enable "immediate response" type hard restart
+
+| 40
+| Start filter program (filter table index in byte 3 is then used)
+|===
+
+=== Commands
+
+[cols="3,3,6"]
+|===
+| Command | Function | Parameters
+
+| 00 XX YY
+| Slide up/down
+| XXYY = 16-bit speed
+
+| 01 XX YY
+| Vibrato
+| XX = frequency, YY = amplitude (use smaller amplitude values for stronger vibrato)
+|===
+
+=== Wave
+
+[cols="3,3,6"]
+|===
+| Value | Function | Parameters
+
+| XX YY
+| Waveform/semitones
+| XX = waveform; YY = 00-7f semitones added to note in sequence, 80-df absolute semitone value (use for e.g. drums)
+
+| 7f XX
+| Jump to index
+| XX = table index
+|===
+
+=== Pulse
+
+[cols="3,3,6"]
+|===
+| Value | Function | Parameters
+
+| 8X XX YY
+| Set pulse width
+| XXX = pulse width; YY = number of frames (when YY is done it goes to the next row)
+
+| 0X XX YY
+| Add to pulse
+| XXX = add to pulse width; YY = number of frames (when YY is done it goes to the next row)
+
+| 7f -- XX
+| Jump to index
+| XX = table index (jumping to own index will end the program)
+|===
+
+=== Filter
+
+[cols="3,3,6"]
+|===
+| Value | Function | Parameters
+
+| XY YY RB
+| Set filter (if X > 8)
+| X = passband (9-F); YYY = 12-bit cutoff; R = resonance; B = channel select bitmask
+
+| 0X XX YY
+| Add to cutoff
+| XXX = add to cutoff; YY = number of frames (when YY is done it goes to the next row)
+
+| 7f -- XX
+| Jump to index
+| XX = table index (jumping to own index will end the program)
+|===
+
+=== Known bugs
+
+None.
+
+== Driver 15 – Tiny, mark I
+
+A small driver, really a variation of driver 12 where all of the variables
+used by the driver have been moved to the zero page addressing space. A
+linear pulse sweep has been added and the code has been optimized to take up
+as little memory as possible. Hard restart is always on.
+
+=== Versions
+
+* *15.00*: A small driver, really a variation of driver 12.00 where all of the variables used by the driver have been moved to the zero page addressing space. A linear pulse sweep has been added and the code has been optimized to take up as little memory as possible. Hard restart is always on
+* *15.02*: Several updates for this minor version:
+** Changed hard restart settings to not only setting SR to 00, but now also ADSR to 0f00
+** Changed programs running during next note phase — they were previously suspended for performance reasons, but it caused too many artifacts
+** Added command 3x yy, for setting the wave program pointer to yy
+** Added support for the stop marker (orderlist) as in all other drivers
+
+=== Instruments
+
+[cols="1,5"]
+|===
+| Byte | Content
+
+| 0 | AD
+| 1 | SR
+| 2 | Pulse width XY — X = middle 4 bits of pw, Y = top 4 bits of pw (i.e. 12-bit pulse width)
+| 3 | Linear pulse sweep — X = add to mid 4 bits, Y = add to top 4 bits
+| 4 | Wave table index
+|===
+
+=== Commands
+
+[cols="2,3,7"]
+|===
+| Command | Function | Parameters
+
+| 0X XX
+| Slide up
+| XXX = 12-bit speed
+
+| 1X XX
+| Slide down
+| XXX = 12-bit speed
+
+| 2X Y
+| Vibrato
+| X = frequency, Y = amplitude
+
+| 3X YY
+| Wave program
+| YY = table index
+|===
+
+=== Wave
+
+[cols="3,3,6"]
+|===
+| Value | Function | Parameters
+
+| XX YY
+| Waveform/semitones
+| XX = waveform; YY = 00-7f semitones added to note in sequence, 80-df absolute semitone value (use for e.g. drums)
+
+| 7f XX
+| Jump to index
+| XX = table index
+|===
+
+=== Known bugs
+
+None.
+
+== Driver 16 – Tiny, mark II
+
+Like driver 15, a small driver with all variables in the zero page addressing
+space and a linear pulse sweep, but with no commands at all.
+
+=== Versions
+
+* *16.00*: A small driver, really a variation of driver 15.00 where all of the variables used by the driver have been moved to the zero page addressing space. A linear pulse sweep has been added and the code has been optimized to take up as little memory as possible. Hard restart is always on and there are no commands available
+
+=== Instruments
+
+[cols="1,5"]
+|===
+| Byte | Content
+
+| 0 | AD
+| 1 | SR
+| 2 | Pulse width XY — X = middle 4 bits of pw, Y = top 4 bits of pw (i.e. 12-bit pulse width)
+| 3 | Linear pulse sweep — X = add to mid 4 bits, Y = add to top 4 bits
+| 4 | Wave table index
+|===
+
+=== Commands
+
+None available.
+
+=== Wave
+
+[cols="3,3,6"]
+|===
+| Value | Function | Parameters
+
+| XX YY
+| Waveform/semitones
+| XX = waveform; YY = 00-7f semitones added to note in sequence, 80-df absolute semitone value (use for e.g. drums)
+
+| 7f XX
+| Jump to index
+| XX = table index
+|===
+
+=== Known bugs
+
+None.
