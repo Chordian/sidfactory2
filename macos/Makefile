@@ -39,16 +39,14 @@ DMG_SIZE=25600
 ICONSET=$(ARTIFACTS_FOLDER)/$(APP_NAME).iconset
 ICONS=$(ARTIFACTS_FOLDER)/$(APP_NAME).icns
 
-# Documentation folder collected for the DMG, built from the AsciiDoc sources
+# Documentation folder collected for the DMG. The PDF user manual is committed
+# to the repository (rebuilt locally with asciidoctor-pdf); builds only copy it.
 DOCS=$(ARTIFACTS_FOLDER)/documentation
 
 $(DOCS):
 	mkdir -p $(DOCS)
-	asciidoctor-pdf --failure-level WARN \
-		-a pdf-theme=$(REPO_ROOT)/documentation/manual/theme.yml \
-		-o $(DOCS)/user_manual.pdf \
-		$(REPO_ROOT)/documentation/manual/manual.adoc
-	cp $(REPO_ROOT)/resources/user.default.ini $(DOCS)
+	cp $(REPO_ROOT)/documentation/manual/user_manual.pdf $(DOCS)
+	cp $(REPO_ROOT)/documentation/user.default.ini $(DOCS)
 
 CC=clang++
 

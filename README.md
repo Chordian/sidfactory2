@@ -179,7 +179,7 @@ release](https://img.shields.io/github/commits-since/chordian/sidfactory2/releas
 - Added: An option in the packer to specify the base for zero page addresses
   that the player uses.
 - Added: Documentation on how to customize configuration using a `user.ini`
-  file. Including a default template in `/resources/user.default.ini`.
+  file. Including a default template in `/documentation/user.default.ini`.
 - Added: Configuration options:
   - `Window.Scaling` to scale the contents of the window. (Thanks to Matty
     Seito for suggesting)

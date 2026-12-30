@@ -32,4 +32,5 @@ xcopy /Y /S SIDFactoryII\music\*.* artifacts\music\
 IF ERRORLEVEL 1 EXIT 1
 copy /Y SIDFactoryII\overlay\*.* artifacts\overlay\
 IF ERRORLEVEL 1 EXIT 1
-copy /Y dist\documentation\*.* artifacts\documentation\
+copy /Y documentation\manual\user_manual.pdf artifacts\documentation\
+IF ERRORLEVEL 1 EXIT 1

@@ -7,21 +7,14 @@ on:
       - 'README.md'
       - 'tools/**'
   workflow_dispatch:
-    branches:
-      - master
-    paths-ignore:
-      - 'README.md'
-      - 'tools/**'
 jobs:
   build:
     name: Build executable
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v6
       - name: Install extra build tooling
         run: brew install gnu-sed librsvg
-      - name: Install PDF tooling
-        run: sudo gem install --no-document asciidoctor-pdf
       - name: Build binaries
         run: (cd macos && make raw)
       - name: Upload artifact

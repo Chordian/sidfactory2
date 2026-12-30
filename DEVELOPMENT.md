@@ -53,8 +53,8 @@ Prerequisites:
 - git, gnu-sed and librsvg (`rsvg-convert` for the icon):
 
       brew install git gnu-sed librsvg
-- [Ruby](https://www.ruby-lang.org/) with `asciidoctor-pdf` (the PDF manual; macOS ships with
-  Ruby):
+- [Ruby](https://www.ruby-lang.org/) with `asciidoctor-pdf` (only to rebuild the committed PDF
+  manual; builds copy it as is; macOS ships with Ruby):
 
       sudo gem install --no-document asciidoctor-pdf
 
@@ -117,9 +117,10 @@ stripped executable, music and documentation:
 
     make dist
 
-`make dist` builds the PDF user manual too, which requires Ruby with the `asciidoctor-pdf` gem
-(`sudo gem install --no-document asciidoctor-pdf`). `make docs` builds only the manual, into
-`artifacts/documentation/`.
+`make dist` copies the committed PDF user manual (`documentation/manual/user_manual.pdf`) into the
+distribution. To change the manual, edit `documentation/manual/` and rebuild the PDF locally with
+Ruby and the `asciidoctor-pdf` gem (`sudo gem install --no-document asciidoctor-pdf`), then commit
+it: `make docs` builds it into `documentation/manual/`.
 
 Options, passed on the `make` command line:
 

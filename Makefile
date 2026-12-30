@@ -19,8 +19,9 @@
 # Make a complete distribution:
 #   make dist
 #
-# Build the PDF user manual (requires asciidoctor-pdf):
-#   make docs
+#
+# The PDF user manual (documentation/manual/user_manual.pdf) is committed to
+# the repository and rebuilt locally with asciidoctor-pdf; builds only copy it.
 #
 # Clean build artifacts:
 #   make clean
@@ -129,18 +130,18 @@ $(ARTIFACTS_FOLDER)/config/config.ini: $(ARTIFACTS_FOLDER)/config ${PROJECT_ROOT
 $(ARTIFACTS_FOLDER)/config:
 	mkdir -p $@
 
-# Build the PDF user manual from the AsciiDoc sources
+# Rebuild the committed PDF user manual from the AsciiDoc sources (local effort,
+# requires asciidoctor-pdf). Distribution builds only copy the committed PDF.
 .PHONY: docs
 docs:
-	mkdir -p $(ARTIFACTS_FOLDER)/documentation
 	asciidoctor-pdf --failure-level WARN \
 		-a pdf-theme=documentation/manual/theme.yml \
-		-o $(ARTIFACTS_FOLDER)/documentation/user_manual.pdf \
+		-o documentation/manual/user_manual.pdf \
 		documentation/manual/manual.adoc
 
 # Create a distribution folder with executables and resources
 .PHONY: dist
-dist: $(EXE) $(DIST_FOLDER) docs
+dist: $(EXE) $(DIST_FOLDER)
 	strip $(EXE)
 	mv $(EXE) $(DIST_FOLDER)
 	mkdir -p ${DIST_FOLDER}/config ${DIST_FOLDER}/documentation
@@ -149,8 +150,8 @@ dist: $(EXE) $(DIST_FOLDER) docs
 	mv $(ARTIFACTS_FOLDER)/color_schemes $(DIST_FOLDER)
 	mv $(ARTIFACTS_FOLDER)/config $(DIST_FOLDER)
 	cp -r $(PROJECT_ROOT)/music $(DIST_FOLDER)
-	cp $(ARTIFACTS_FOLDER)/documentation/user_manual.pdf $(DIST_FOLDER)/documentation
-	cp resources/user.default.ini $(DIST_FOLDER)/documentation
+	cp documentation/manual/user_manual.pdf $(DIST_FOLDER)/documentation
+	cp documentation/user.default.ini $(DIST_FOLDER)/documentation
 	cp $(PROJECT_ROOT)/COPYING $(DIST_FOLDER)
 
 $(ARTIFACTS_FOLDER):

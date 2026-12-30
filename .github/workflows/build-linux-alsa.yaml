@@ -17,9 +17,7 @@ jobs:
         run: >
           sudo apt-get update &&
           sudo apt-get -y install
-          libsdl2-dev libasound2-dev libusb-1.0-0-dev pkg-config ruby
-      - name: Install PDF tooling
-        run: sudo gem install --no-document asciidoctor-pdf
+          libsdl2-dev libasound2-dev libusb-1.0-0-dev pkg-config
       - name: Build binaries
         run: LINUXAUDIO=ALSA make dist
       - name: Upload artifact
