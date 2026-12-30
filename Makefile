@@ -162,6 +162,7 @@ clean:
 	rm ${OBJ} || true
 	rm -f $(OBJ:.o=.d)
 	rm -rf $(ARTIFACTS_FOLDER) || true
+	rm -f dist/documentation/user_manual.pdf
 
 # Local development specific
 
