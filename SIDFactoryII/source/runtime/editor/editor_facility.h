@@ -70,6 +70,15 @@ namespace Editor
 		void OnWindowResized();
 
 	  private:
+		// Outcome of loading a driver file
+		enum class LoadFailure : int
+		{
+			None,
+			InvalidFile,
+			TooManyTracks,
+			DriverTooWide
+		};
+
 		void Reconfigure(unsigned int inReconfigureOption);
 		void UpdateOverlayEnableDisable();
 		void ApplyFullScreenSetting(bool isFullScreen);
@@ -82,7 +91,9 @@ namespace Editor
 
 		bool IsFileSF2(const std::string& inPathAndFilename);
 		bool LoadFile(const std::string& inPathAndFilename);
+		LoadFailure CheckDriverFit(const DriverInfo& inDriverInfo) const;
 		bool DoesDriverFitWindow(const DriverInfo& inDriverInfo) const;
+		void StartLoadFailureDialog(ScreenBase* inCallerScreen);
 		int GetRequiredClientWidth(int inTrackCount) const;
 		int GetClientWidthForDriver() const;
 		void ApplyClientWidth(int inClientWidth);
@@ -124,6 +135,9 @@ namespace Editor
 
 		int m_MinimumClientWidth;
 
+		// Last count asked of audio stream, a refused count is not retried on every update
+		unsigned int m_RequestedChannelCount;
+
 		int m_ColorSchemeCount;
 		int m_SelectedColorScheme;
 
@@ -163,5 +177,10 @@ namespace Editor
 		std::unique_ptr<ScreenConvert> m_ConvertScreen;
 
 		std::shared_ptr<Utility::C64File> m_PackedData;
+
+		// Result of last LoadFile call, track count and width are set for a valid driver
+		LoadFailure m_LoadFailure;
+		int m_LoadFailureTrackCount;
+		int m_LoadFailureRequiredWidth;
 	};
 }

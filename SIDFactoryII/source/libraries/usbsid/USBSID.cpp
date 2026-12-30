@@ -110,7 +110,7 @@ USBSID_Class::~USBSID_Class()
       us_Initialised = false;
     }
   }
-  USBSID_DeInitRingBuffer(); /* no-op after Close(), frees a ring left by a failed thread start */
+  USBSID_DeInitRingBuffer(); /* safety net, no-op without ring */
   if (write_buffer) us_free(write_buffer);
   if (thread_buffer) us_free(thread_buffer);
   if (result) us_free(result);
@@ -119,6 +119,7 @@ USBSID_Class::~USBSID_Class()
   result = NULL;
   /* Destroy in this function, a thread restart after StopThread() locks it again */
   pthread_mutex_destroy(&us_mutex);
+  pthread_mutex_destroy(&cmd_mutex);
   pthread_cond_destroy(&us_cond);
 #ifdef USBSID_SID_STREAM
   pthread_mutex_destroy(&stream_cb_mutex);
@@ -137,6 +138,10 @@ int USBSID_Class::USBSID_Init(bool start_threaded, bool with_cycles)
       /* Start thread on init */
       if (threaded) {
         rc = USBSID_InitThread();
+        if (rc < 0) {
+          LIBUSB_Exit();  /* release device for clean retry */
+          return -1;
+        }
       }
       us_PortIsOpen = true;
       if (!passive) {
@@ -163,7 +168,7 @@ int USBSID_Class::USBSID_Close(void)
   int e = LIBUSB_Exit();
   if (rc != -1) USBERR(stderr, "Expected rc == -1, received: %d\n", rc);
   if (e != 0) USBERR(stderr, "Expected e == 0, received: %d\n", e);
-  if (devh != NULL) USBERR(stderr, "Expected dev == NULL, received: %p\n", (void*)&devh);
+  if (devh != NULL) USBERR(stderr, "Expected dev == NULL, received: %p\n", (void*)devh);
   us_PortIsOpen = false;
   us_Initialised = false;
   USBDBG(stdout, "[USBSID] De-init finished\n");
@@ -218,7 +223,7 @@ void USBSID_Class::USBSID_UnMute(void)
 }
 
 void USBSID_Class::USBSID_SetMuted(bool muted)
-{ /* Argument 1 in the MUTE/UNMUTE command sets the firmware's muted state, which
+{ /* Argument 1 in a MUTE/UNMUTE command sets the firmware's muted state, which
    * masks all following volume register writes until unmuted
    * USBSID_Mute() sends 0 and zeroes the volume once, a following volume write is audible again */
   if (!us_PortIsOpen) return;
@@ -256,13 +261,13 @@ void USBSID_Class::USBSID_ClearBus(void)
 }
 
 void USBSID_Class::USBSID_SetClockRate(long clockrate_cycles, bool suspend_sids)
-{ /* Only sends the command if the requested rate differs from the known board rate */
+{ /* Only sends a command if clockrate_cycles differs from the known board rate */
   USBSID_SetClockRate(clockrate_cycles, suspend_sids, false);
   return;
 }
 
 void USBSID_Class::USBSID_SetClockRate(long clockrate_cycles, bool suspend_sids, bool force)
-{ /* force sends the command, also when the board rate is known
+{ /* force sends this command, also when the board rate is known
    * Used when switching rates during use (e.g. a tracker changing PAL/NTSC per tune) */
   if (!us_PortIsOpen) return;
   for (uint8_t i = 0; i < (sizeof(clockSpeed) / sizeof(clockSpeed[0])); i++) {
@@ -304,7 +309,7 @@ long USBSID_Class::USBSID_GetClockRate(void)
     return cycles_per_sec;
   } else if (clk_retrieved == 0) {
     USBSID_SyncTime();
-    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), 0x57, 0, 0, 0, 0};
+    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), GET_CLOCK, 0, 0, 0, 0};
     USBSID_SingleWrite(configbuff, 6);
     us_clkrate = clockSpeed[USBSID_SingleReadConfig(result, 1)];
     cycles_per_sec = us_clkrate;
@@ -331,7 +336,7 @@ uint8_t* USBSID_Class::USBSID_GetSocketConfig(uint8_t socket_config[])
   if (!us_PortIsOpen) return NULL;
   if (socketconfig == -1) {
     socketconfig = 1;
-    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), 0x37, 0, 0, 0, 0};
+    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), READ_SOCKETCFG, 0, 0, 0, 0};
     USBSID_SingleWrite(configbuff, 6);
     uint8_t socket_buff[SOCKET_BUFFER_SIZE];
     int ret = USBSID_ReadConfig(socket_buff, SOCKET_BUFFER_SIZE);
@@ -445,11 +450,83 @@ int USBSID_Class::USBSID_GetSocketSIDType2(int socket, uint8_t socket_config[])
   }
 };
 
+/**
+ * @brief Read the READ_CONFIG reply and check its markers, returns 64 or -1
+ *
+ * Markers: [0]=READ_CONFIG [1]=0x7F [62]=0x8F [63]=0xFF
+ * A mismatch means a misaligned pipe, remaining reply bytes are drained
+ *
+ * @param cfg Destination, CONFIG_BUFFER_SIZE bytes
+ */
+int USBSID_Class::USBSID_QueryConfig(unsigned char *cfg)
+{
+  if (!us_PortIsOpen || cfg == NULL) return -1;
+  if (USBSID_Query(READ_CONFIG, 0, 0, 0, 0, cfg, CONFIG_BUFFER_SIZE, QUERY_TIMEOUT_MS) != CONFIG_BUFFER_SIZE) return -1;
+  if (cfg[0] != READ_CONFIG || cfg[1] != 0x7F
+    || cfg[CONFIG_BUFFER_SIZE - 2] != 0x8F || cfg[CONFIG_BUFFER_SIZE - 1] != 0xFF) {
+    pthread_mutex_lock(&cmd_mutex);
+    LIBUSB_DrainIn();  /* Misaligned pipe, drop the rest */
+    pthread_mutex_unlock(&cmd_mutex);
+    return -1;
+  }
+  return CONFIG_BUFFER_SIZE;
+}
+
+/**
+ * @brief Read the raw READ_CONFIG reply into config, returns 64 or -1
+ *
+ * Markers [0]=0x30 [1]=0x7F [62]=0x8F [63]=0xFF are checked
+ * Callers index these bytes with the CFG_IDX_* constants
+ *
+ * @param config Destination, 64 bytes
+ */
+int USBSID_Class::USBSID_ReadFullConfig(uint8_t config[64])
+{
+  if (!us_PortIsOpen || config == NULL) return -1;
+  unsigned char cfg[CONFIG_BUFFER_SIZE] = {0};
+  if (USBSID_QueryConfig(cfg) != CONFIG_BUFFER_SIZE) return -1;
+  memcpy(config, cfg, CONFIG_BUFFER_SIZE);
+  return CONFIG_BUFFER_SIZE;
+}
+
+/**
+ * @brief Re-read the socket config on every call, returns 12 or -1
+ *
+ * Markers [0]=0x37 [1]=0x7F [11]=0xFF are checked
+ * Also re-reads the numsids and fmoplsid caches, a preset change alters both
+ * The one-shot state of USBSID_GetSocketConfig() is not touched
+ *
+ * @param socket_config Destination, SOCKET_BUFFER_SIZE (12) bytes
+ */
+int USBSID_Class::USBSID_RefreshSocketConfig(uint8_t socket_config[])
+{
+  if (!us_PortIsOpen || socket_config == NULL) return -1;
+  unsigned char socket_buff[SOCKET_BUFFER_SIZE] = {0};
+  if (USBSID_Query(READ_SOCKETCFG, 0, 0, 0, 0, socket_buff, SOCKET_BUFFER_SIZE, QUERY_TIMEOUT_MS) != SOCKET_BUFFER_SIZE) return -1;
+  if (socket_buff[0] != 0x37 || socket_buff[1] != 0x7F
+    || socket_buff[SOCKET_BUFFER_SIZE - 1] != 0xFF) {
+    pthread_mutex_lock(&cmd_mutex);
+    LIBUSB_DrainIn();  /* Misaligned pipe, drop the rest */
+    pthread_mutex_unlock(&cmd_mutex);
+    return -1;
+  }
+  memcpy(socket_config, socket_buff, SOCKET_BUFFER_SIZE);
+  unsigned char reply[1] = {0};
+  if (USBSID_Query(READ_NUMSIDS, 0, 0, 0, 0, reply, 1, QUERY_TIMEOUT_MS) == 1) {
+    numsids = reply[0];
+  }
+  reply[0] = 0;
+  if (USBSID_Query(READ_FMOPLSID, 0, 0, 0, 0, reply, 1, QUERY_TIMEOUT_MS) == 1) {
+    fmoplsid = reply[0];
+  }
+  return SOCKET_BUFFER_SIZE;
+}
+
 int USBSID_Class::USBSID_GetNumSIDs(void)
 {
   if (!us_PortIsOpen) return 0;
   if (numsids == 0) {
-    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), 0x39, 0, 0, 0, 0};
+    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), READ_NUMSIDS, 0, 0, 0, 0};
     USBSID_SingleWrite(configbuff, 6);
     numsids = USBSID_SingleReadConfig(result, 1);
     return numsids;
@@ -463,22 +540,78 @@ int USBSID_Class::USBSID_GetFMOplSID(void)
 {
   if (!us_PortIsOpen) return 0;
   if (fmoplsid == -1) {
-    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), 0x3A, 0, 0, 0, 0};
+    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), READ_FMOPLSID, 0, 0, 0, 0};
     USBSID_SingleWrite(configbuff, 6);
     fmoplsid = USBSID_SingleReadConfig(result, 1);
   }
   return (fmoplsid == 0 ? -1 : fmoplsid);
 }
 
+/**
+ * @brief Read the PCB version integer (e.g. 15 for v1.5), returns 0 on failure
+ *
+ * Sends US_PCB_VERSION with byte 2 set, the board replies one byte
+ * Caches a plausible value (10..99) only, a failed read retries on the following call
+ */
 int USBSID_Class::USBSID_GetPCBVersion(void)
 {
   if (!us_PortIsOpen) return 0;
   if (pcbversion == -1) {
-    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), 0x81, 0x1, 0, 0, 0};
-    USBSID_SingleWrite(configbuff, 6);
-    pcbversion = USBSID_SingleReadConfig(result, 1);
+    unsigned char reply[1] = {0};
+    if (USBSID_Query(US_PCB_VERSION, 0x1, 0, 0, 0, reply, 1, QUERY_TIMEOUT_MS) != 1) return 0;
+    if (reply[0] < 10 || reply[0] > 99) return 0;
+    pcbversion = reply[0];
   }
   return pcbversion;
+}
+
+/**
+ * @brief Query a version string, returns the string length or -1
+ *
+ * Wire byte 2 = 0 selects the string, reply is { sub, length, chars... } in 64 bytes
+ * Copies min(length, len - 1) chars and NUL terminates
+ *
+ * @param sub US_PCB_VERSION or USBSID_VERSION
+ * @param buff Destination
+ * @param len Size of buff in bytes
+ */
+int USBSID_Class::USBSID_QueryVersionString(uint8_t sub, char *buff, size_t len)
+{
+  if (!us_PortIsOpen || buff == NULL || len == 0) return -1;
+  unsigned char reply[64] = {0};
+  if (USBSID_Query(sub, 0, 0, 0, 0, reply, 64, QUERY_TIMEOUT_MS) != 64) return -1;
+  if (reply[0] != sub || reply[1] > 62) return -1;
+  size_t slen = reply[1];
+  size_t n = (slen < len - 1) ? slen : (len - 1);
+  memcpy(buff, reply + 2, n);
+  buff[n] = '\0';
+  return (int)slen;
+}
+
+/**
+ * @brief Read the PCB version string (e.g. "1.5"), returns the string length or -1
+ *
+ * Not cached, NUL terminated into buff
+ *
+ * @param buff Destination
+ * @param len Size of buff in bytes
+ */
+int USBSID_Class::USBSID_GetPCBVersionString(char *buff, size_t len)
+{
+  return USBSID_QueryVersionString(US_PCB_VERSION, buff, len);
+}
+
+/**
+ * @brief Read the firmware version string (e.g. "0.9.0"), returns the string length or -1
+ *
+ * Not cached, NUL terminated into buff
+ *
+ * @param buff Destination
+ * @param len Size of buff in bytes
+ */
+int USBSID_Class::USBSID_GetFirmwareVersionString(char *buff, size_t len)
+{
+  return USBSID_QueryVersionString(USBSID_VERSION, buff, len);
 }
 
 void USBSID_Class::USBSID_SetStereo(int state)
@@ -488,7 +621,7 @@ void USBSID_Class::USBSID_SetStereo(int state)
     USBSID_GetPCBVersion();
   }
   if (pcbversion >= 13) { /* PCB_VERSION_INT >= 13 have an audio switch */
-    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), 0x89, (uint8_t)state, 0, 0, 0};
+    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), SET_AUDIO, (uint8_t)state, 0, 0, 0};
     USBSID_SingleWrite(configbuff, 6);
   }
   return;
@@ -501,10 +634,66 @@ void USBSID_Class::USBSID_ToggleStereo(void)
     USBSID_GetPCBVersion();
   }
   if (pcbversion >= 13) { /* PCB_VERSION_INT >= 13 have an audio switch */
-    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), 0x88, 0x0, 0, 0, 0};
+    uint8_t configbuff[6] = {(COMMAND << 6 | CONFIG), TOGGLE_AUDIO, 0x0, 0, 0, 0};
     USBSID_SingleWrite(configbuff, 6);
   }
   return;
+}
+
+/**
+ * @brief Read the audio switch state with GET_AUDIO, returns 1 stereo, 0 mono or -1
+ *
+ * Returns -1 without USB traffic on PCB below v1.3, that firmware replies 0 for every state
+ */
+int USBSID_Class::USBSID_GetStereo(void)
+{
+  if (!us_PortIsOpen) return -1;
+  if (USBSID_GetPCBVersion() < 13) return -1;  /* PCB_VERSION_INT >= 13 have an audio switch */
+  unsigned char reply[1] = {0};
+  if (USBSID_Query(GET_AUDIO, 0, 0, 0, 0, reply, 1, QUERY_TIMEOUT_MS) != 1) return -1;
+  if (reply[0] > 1) return -1;
+  return reply[0];
+}
+
+/**
+ * @brief Read the audio switch lock from READ_CONFIG byte CFG_IDX_AUDIOLOCK, returns 1 locked, 0 unlocked or -1
+ */
+int USBSID_Class::USBSID_GetAudioLock(void)
+{
+  if (!us_PortIsOpen) return -1;
+  unsigned char cfg[CONFIG_BUFFER_SIZE] = {0};
+  if (USBSID_QueryConfig(cfg) != CONFIG_BUFFER_SIZE) return -1;
+  return (cfg[CFG_IDX_AUDIOLOCK] != 0) ? 1 : 0;
+}
+
+/**
+ * @brief Set mono or stereo with SET_AUDIO, returns the state read back with GET_AUDIO or -1
+ *
+ * While its audio switch is locked, a board ignores this request:
+ * compare returned and requested state
+ * Returns -1 without USB traffic on PCB below v1.3
+ *
+ * @param state 1 stereo, 0 mono
+ * @param save true saves config to the board's flash
+ */
+int USBSID_Class::USBSID_SetStereoSave(int state, bool save)
+{
+  if (!us_PortIsOpen) return -1;
+  if (USBSID_GetPCBVersion() < 13) return -1;  /* PCB_VERSION_INT >= 13 have an audio switch */
+  if (USBSID_SendConfig(SET_AUDIO, (uint8_t)(state ? 1 : 0), (uint8_t)(save ? 1 : 0), 0, 0) < 0) return -1;
+  return USBSID_GetStereo();
+}
+
+/**
+ * @brief Lock or unlock the audio switch with LOCK_AUDIO, returns bytes sent or -1
+ *
+ * @param lock true locks the audio switch in its current state
+ * @param save true saves config to the board's flash
+ */
+int USBSID_Class::USBSID_LockAudio(bool lock, bool save)
+{
+  if (!us_PortIsOpen) return -1;
+  return USBSID_SendConfig(LOCK_AUDIO, (uint8_t)(lock ? 1 : 0), (uint8_t)(save ? 1 : 0), 0, 0);
 }
 
 
@@ -543,6 +732,32 @@ unsigned char USBSID_Class::USBSID_SingleRead(uint8_t reg)
     return 0;
   }
   return result[0];
+}
+
+/**
+ * @brief Read one SID register with bounded reply wait
+ *
+ * Bypasses ringbuffer: order against queued writes is undefined
+ *
+ * @param reg SID local register address
+ * @param value Receives register value, untouched on failure
+ * @param timeout_ms Reply timeout in milliseconds, request send excluded
+ * @return 0 on reply, -1 on invalid argument, transport failure or timeout
+ */
+int USBSID_Class::USBSID_ReadTimeout(uint8_t reg, uint8_t *value, unsigned timeout_ms)
+{
+  if (!us_PortIsOpen || value == NULL) return -1;
+  unsigned char buff[3] = {(READ << 6), reg, 0};
+  unsigned char reply[1] = {0};
+  int got = -1;
+  pthread_mutex_lock(&cmd_mutex);
+  if (USBSID_SendCommand(buff, sizeof(buff)) == (int)sizeof(buff)) {
+    got = LIBUSB_ReadReply(reply, sizeof(reply), (int)timeout_ms);
+  }
+  pthread_mutex_unlock(&cmd_mutex);
+  if (got != (int)sizeof(reply)) return -1;
+  *value = reply[0];
+  return 0;
 }
 
 /**
@@ -664,6 +879,84 @@ int USBSID_Class::USBSID_ReadResponse(unsigned char *buff, size_t len)
 }
 
 /**
+ * @brief Request SID type on one clone chip SID
+ *
+ * Blocks up to CLONE_SET_TIMEOUT_MS. Board config changes only if
+ * out->status is CLONE_OK
+ *
+ * @param socket Socket 1 or 2
+ * @param sid SID 1 or 2 of socket
+ * @param type SIDType: 2 = 8580, 3 = 6581, 4 = FMOpl
+ * @param variant Chip variant, 0 = chip default
+ * @param out Receives reply, may be NULL
+ * @return 0 on reply, -1 on invalid argument, transport failure or timeout
+ */
+int USBSID_Class::USBSID_CloneSetSidType(int socket, int sid, uint8_t type, uint8_t variant,
+                                         USBSID_CloneResult *out)
+{
+  if (!us_PortIsOpen) return -1;
+  if (socket < 1 || socket > 2 || sid < 1 || sid > 2) return -1;
+  unsigned char reply[USBSID_CLONE_REPLY_LEN] = {0};
+  if (USBSID_Query(CLONE_SET_SIDTYPE, (uint8_t)socket, (uint8_t)sid, type, variant,
+                   reply, sizeof(reply), CLONE_SET_TIMEOUT_MS) != (int)sizeof(reply)) return -1;
+  if (out != NULL) {
+    out->status = reply[0];
+    out->type = reply[1];
+    out->variant = reply[2];
+    out->persisted = reply[3];
+  }
+  return 0;
+}
+
+/**
+ * @brief Push board SID types to clone chips and save
+ *
+ * Blocks up to CLONE_SYNC_TIMEOUT_MS
+ *
+ * @param socket_mask Bit 0 = socket 1, bit 1 = socket 2, 0 = both
+ * @param out Receives CloneStatus of S1 SID1, S1 SID2, S2 SID1, S2 SID2,
+ *        0xFF = socket not selected
+ * @return 0 on reply, -1 on invalid argument, transport failure or timeout
+ */
+int USBSID_Class::USBSID_CloneSync(uint8_t socket_mask, uint8_t out[USBSID_CLONE_REPLY_LEN])
+{
+  if (!us_PortIsOpen || out == NULL) return -1;
+  unsigned char reply[USBSID_CLONE_REPLY_LEN] = {0};
+  if (USBSID_Query(CLONE_SYNC, socket_mask, 0, 0, 0,
+                   reply, sizeof(reply), CLONE_SYNC_TIMEOUT_MS) != (int)sizeof(reply)) return -1;
+  memcpy(out, reply, sizeof(reply));
+  return 0;
+}
+
+/**
+ * @brief Read clone capabilities of one SID
+ *
+ * @param socket Socket 1 or 2
+ * @param sid SID 1 or 2 of socket
+ * @param out Receives reply, may be NULL
+ * @return 0 on reply, -1 on invalid argument, transport failure or timeout
+ */
+int USBSID_Class::USBSID_CloneGetCaps(int socket, int sid, USBSID_CloneCaps *out)
+{
+  if (!us_PortIsOpen) return -1;
+  if (socket < 1 || socket > 2 || sid < 1 || sid > 2) return -1;
+  unsigned char reply[USBSID_CLONE_CAPS_LEN] = {0};
+  if (USBSID_Query(CLONE_CAPS, (uint8_t)socket, (uint8_t)sid, 0, 0,
+                   reply, sizeof(reply), QUERY_TIMEOUT_MS) != (int)sizeof(reply)) return -1;
+  if (out != NULL) {
+    out->chip_type = reply[0];
+    out->sid_types = reply[1];
+    out->variants_8580 = reply[2];
+    out->variants_6581 = reply[3];
+    out->persistence = reply[4];
+    out->flags = reply[5];
+    out->status = reply[6];
+    out->variants_fmopl = reply[7];
+  }
+  return 0;
+}
+
+/**
  * @brief Send a 6 byte config command, returns bytes sent or -1
  *
  * @param sub Config sub command, byte 1
@@ -676,6 +969,33 @@ int USBSID_Class::USBSID_SendConfig(uint8_t sub, uint8_t a, uint8_t b, uint8_t c
 {
   unsigned char buff[6] = {(COMMAND << 6 | CONFIG), sub, a, b, c, d};
   return USBSID_SendCommand(buff, sizeof(buff));
+}
+
+/**
+ * @brief Send a 6 byte config command and read its reply, returns bytes read or -1
+ *
+ * Holds cmd_mutex over the request/reply pair, never takes us_mutex
+ *
+ * @param sub Config sub command, byte 1
+ * @param a Byte 2
+ * @param b Byte 3
+ * @param c Byte 4
+ * @param d Byte 5
+ * @param reply Destination, receives at most want bytes
+ * @param want Number of reply bytes wanted
+ * @param timeout_ms Reply timeout, QUERY_TIMEOUT_MS or DETECT_TIMEOUT_MS
+ */
+int USBSID_Class::USBSID_Query(uint8_t sub, uint8_t a, uint8_t b, uint8_t c, uint8_t d,
+                               unsigned char *reply, size_t want, int timeout_ms)
+{
+  if (!us_PortIsOpen || reply == NULL || want == 0) return -1;
+  int got = -1;
+  pthread_mutex_lock(&cmd_mutex);
+  if (USBSID_SendConfig(sub, a, b, c, d) == 6) {
+    got = LIBUSB_ReadReply(reply, want, timeout_ms);
+  }
+  pthread_mutex_unlock(&cmd_mutex);
+  return got;
 }
 
 /**
@@ -707,7 +1027,7 @@ int USBSID_Class::USBSID_GetFirmwareVersionInt(void)
   if (got < 1) return -1;
   /* Reply byte 0 == 0x80 with byte 1 != 0 (or more than one byte) is the old string reply
    * (byte 1 = string length) and means firmware older than US_FW_VERSION_BATCH_READ
-   * The string "0.7.1" is parsed to 71 like the firmware CMake does (dots dropped,
+   * String "0.7.1" is parsed to 71, as the firmware CMake does (dots dropped,
    * leading zeros stripped), 0 when it holds no digits */
   if (got > 1 || (reply[0] == USBSID_VERSION && reply[1] != 0)) {  /* reply[] is zeroed, got == 1 reads reply[1] == 0 */
     int v = 0;
@@ -770,7 +1090,7 @@ int USBSID_Class::USBSID_UploadTune(const uint8_t *data, size_t len, uint8_t fil
 }
 
 /**
- * @brief Set the max play time of the uploaded tune, returns bytes sent or -1 on failure
+ * @brief Set max play time of the uploaded tune, returns bytes sent or -1 on failure
  *
  * @param ms play time in milliseconds
  */
@@ -814,7 +1134,17 @@ int USBSID_Class::USBSID_PlayerMute(uint8_t chip, uint8_t voice, bool mute)
 }
 
 /**
- * @brief Read the play time of the current onboard tune, returns milliseconds or -1 on failure
+ * @brief Turn fast forward of the onboard player on or off, returns bytes sent or -1 on failure
+ *
+ * @param on true to fast forward, false for normal speed
+ */
+int USBSID_Class::USBSID_PlayerFfwd(bool on)
+{
+  return USBSID_SendConfig(SID_PLAYER_FFWD, (uint8_t)(on ? 1 : 0), 0, 0, 0);
+}
+
+/**
+ * @brief Read play time of the current onboard tune, returns milliseconds or -1 on failure
  */
 long USBSID_Class::USBSID_PlayerTime(void)
 {
@@ -1083,10 +1413,10 @@ unsigned char USBSID_Class::USBSID_Read(unsigned char *writebuff, uint16_t cycle
 #ifdef USBSID_SID_STREAM
 
 /**
- * @brief Start the SID memory stream on the stream interface, returns 0 or -1 on failure
+ * @brief Start SID memory streaming on the stream interface, returns 0 or -1 on failure
  *
- * Claims STREAM_ITF, submits STREAM_TRANSFERS persistent IN transfers, starts
- * the stream event thread and sends STREAM_REQ_START. A running stream is
+ * Claims STREAM_ITF_NUM, submits STREAM_TRANSFERS persistent IN transfers, starts
+ * the stream event thread and sends STREAM_REQUEST_START. A running stream is
  * restarted with the new settings and an empty cache
  *
  * Reads US_FEATURES first, firmware lacking the SID stream
@@ -1103,10 +1433,10 @@ int USBSID_Class::USBSID_StreamStart(int rate_hz, uint8_t sid_mask)
   features = -1;  /* Read fresh */
   const int f = USBSID_GetFeatures();
   if (f < 0 || !(f & US_FEATURE_SIDSTREAM)) return -1;
-  int r = libusb_claim_interface(devh, STREAM_ITF);
+  int r = libusb_claim_interface(devh, STREAM_ITF_NUM);
   if (r < 0) {
     USBERR(stderr, "[USBSID] Stream interface %d not available: %d, %s: %s\n",
-      STREAM_ITF, r, libusb_error_name(r), libusb_strerror((enum libusb_error)r));
+      STREAM_ITF_NUM, r, libusb_error_name(r), libusb_strerror((enum libusb_error)r));
     return -1;
   }
   stream_claimed = true;
@@ -1167,7 +1497,7 @@ int USBSID_Class::USBSID_StreamStart(int rate_hz, uint8_t sid_mask)
   /* Cast to int, C++20 deprecates | between two different enum types */
   r = libusb_control_transfer(devh,
     (int)LIBUSB_ENDPOINT_OUT | LIBUSB_REQUEST_TYPE_VENDOR | LIBUSB_RECIPIENT_INTERFACE,
-    STREAM_REQ_START, 0, STREAM_ITF, start, sizeof(start), 1000);
+    STREAM_REQUEST_START, 0, STREAM_ITF_NUM, start, sizeof(start), 1000);
   if (r < 0) {  /* Unsupported rate stalls */
     USBERR(stderr, "[USBSID] Stream start (rate %d) refused: %d, %s: %s\n",
       rate_hz, r, libusb_error_name(r), libusb_strerror((enum libusb_error)r));
@@ -1179,7 +1509,7 @@ int USBSID_Class::USBSID_StreamStart(int rate_hz, uint8_t sid_mask)
 }
 
 /**
- * @brief Stop the stream, cancel its transfers, release the interface, returns 0
+ * @brief Stop the stream, cancel its transfers, release its interface, returns 0
  *
  * Safe to call when no stream runs
  */
@@ -1189,7 +1519,7 @@ int USBSID_Class::USBSID_StreamStop(void)
   if (stream_active && devh != NULL && !device_lost) {
     int r = libusb_control_transfer(devh,
       (int)LIBUSB_ENDPOINT_OUT | LIBUSB_REQUEST_TYPE_VENDOR | LIBUSB_RECIPIENT_INTERFACE,
-      STREAM_REQ_STOP, 0, STREAM_ITF, NULL, 0, 1000);
+      STREAM_REQUEST_STOP, 0, STREAM_ITF_NUM, NULL, 0, 1000);
     LIBUSB_CheckLost(r);
   }
   stream_active = false;
@@ -1231,7 +1561,7 @@ int USBSID_Class::USBSID_StreamStop(void)
     stream_pending[i] = false;
   }
   if (stream_claimed && devh != NULL) {
-    libusb_release_interface(devh, STREAM_ITF);
+    libusb_release_interface(devh, STREAM_ITF_NUM);
   }
   stream_claimed = false;
   return 0;
@@ -1250,7 +1580,7 @@ bool USBSID_Class::USBSID_StreamRunning(void)
 }
 
 /**
- * @brief Read the firmware stream state (STREAM_REQ_INFO), returns 0 or -1 on failure or firmware lacking the stream
+ * @brief Read firmware stream state (STREAM_REQUEST_INFO), returns 0 or -1 on failure or if firmware lacks the stream
  *
  * [0] format version, [1] frame size, [2-3] max rate LE, [4] SID count,
  * [5] bit 0 running, [6-7] rate LE, [8] active SID mask, [9] reserved,
@@ -1264,7 +1594,7 @@ int USBSID_Class::USBSID_StreamQuery(uint8_t info[STREAM_INFO_LEN])
   memset(info, 0, STREAM_INFO_LEN);
   int r = libusb_control_transfer(devh,
     (int)LIBUSB_ENDPOINT_IN | LIBUSB_REQUEST_TYPE_VENDOR | LIBUSB_RECIPIENT_INTERFACE,
-    STREAM_REQ_INFO, 0, STREAM_ITF, info, STREAM_INFO_LEN, 1000);
+    STREAM_REQUEST_INFO, 0, STREAM_ITF_NUM, info, STREAM_INFO_LEN, 1000);
   if (r < 0) {
     LIBUSB_CheckLost(r);
     return -1;
@@ -1275,7 +1605,7 @@ int USBSID_Class::USBSID_StreamQuery(uint8_t info[STREAM_INFO_LEN])
 /**
  * @brief Last streamed value of a register, no USB traffic, returns 0-255, -1 when no frame of that SID arrived yet
  *
- * $00-$18 hold the last written value (clone chips also the last read value)
+ * $00-$18 hold the last written value (clone chips: also last read value)
  * $19-$1C hold the last read value, age is in USBSID_GetStreamState()
  *
  * @param reg register, bits 5-6 select the SID as for USBSID_Write()
@@ -1336,7 +1666,7 @@ void USBSID_Class::USBSID_SetStreamCallback(USBSID_StreamCallback cb, void *user
 }
 
 /**
- * @brief Store one received frame in the cache, call the frame callback
+ * @brief Store one received frame in its cache, call the frame callback
  *
  * @param f frame
  * @param len received length
@@ -1350,7 +1680,7 @@ void USBSID_Class::USBSID_StreamFrame(const uint8_t *f, int len)
     stream_regs[sid * 32 + r].store(f[12 + r], std::memory_order_relaxed);
   }
   stream_tick[sid] = (uint16_t)(f[2] | (f[3] << 8));
-  stream_flags[sid] = (uint8_t)(f[1] & 0xE0);
+  stream_flags[sid] = (uint8_t)(f[1] & 0xC0);
   stream_cycles[sid] = (uint32_t)f[4] | ((uint32_t)f[5] << 8) | ((uint32_t)f[6] << 16) | ((uint32_t)f[7] << 24);
   stream_processed[sid] = (uint32_t)f[8] | ((uint32_t)f[9] << 8) | ((uint32_t)f[10] << 16) | ((uint32_t)f[11] << 24);
   stream_frames[sid].fetch_add(1, std::memory_order_release);
@@ -1362,7 +1692,7 @@ void USBSID_Class::USBSID_StreamFrame(const uint8_t *f, int len)
 /**
  * @brief Stream event thread, handles libusb events while the stream runs
  *
- * Completes the async transfers of the driver while it runs
+ * Completes the driver's async transfers while it runs
  */
 void* USBSID_Class::USBSID_StreamThread(void)
 {
@@ -1404,7 +1734,7 @@ void* USBSID_Class::USBSID_Thread(void)
       }
     }
     /* RingPut runs inside us_mutex and signals us_cond before unlocking
-     * This wakes the thread when new data is put into the ring
+     * This wakes the thread when new data is put into its ring
      * The timeout is a safety net for a missed wakeup
      * USBSID_SendThreadBuffer() releases us_mutex during USB I/O */
     if (run_thread == 1
@@ -1434,7 +1764,7 @@ int USBSID_Class::USBSID_InitThread(void)
   /* Init ringbuffer */
   flush_buffer = 0;
   run_thread = buffer_pos = 1;
-  threaded = withcycles = true;
+  threaded = true;  /* withcycles: set by caller */
   pthread_mutex_lock(&us_mutex);
   USBSID_InitRingBuffer(ring_size, diff_size);
   us_thread++;
@@ -1443,6 +1773,12 @@ int USBSID_Class::USBSID_InitThread(void)
   error = pthread_create(&this->us_ptid, NULL, &this->_USBSID_Thread, this);
   if (error != 0) {
     USBERR(stderr, "[USBSID] Thread can't be created :[%s]\n", strerror(error));
+    /* No thread: undo setup and report failure */
+    us_thread--;
+    run_thread = 0;
+    threaded = withcycles = false;
+    USBSID_DeInitRingBuffer();
+    return -1;
   }
   return rc;
 }
@@ -1459,7 +1795,7 @@ void USBSID_Class::USBSID_StopThread(void)
     pthread_join(us_ptid, NULL);  /* joinable, the thread does not detach itself */
     USBDBG(stdout, "[USBSID] Thread joined\n");
     threaded = withcycles = false;
-    USBSID_DeInitRingBuffer(); /* after the join, the thread reads the ring until it exits */
+    USBSID_DeInitRingBuffer(); /* after a join, as a running thread reads the ring until it exits */
     while (us_thread > 0) {};
   }
   return;
@@ -1498,6 +1834,7 @@ void USBSID_Class::USBSID_EnableThread(void)
   if (!us_PortIsOpen) return;
   USBDBG(stdout, "[USBSID] Enable thread (%d)\n", USBSID_IsRunning());
   if (USBSID_IsRunning() != 1) {
+    withcycles = true;
     USBSID_InitThread();
   }
   return;
@@ -1596,7 +1933,7 @@ void USBSID_Class::USBSID_RestartRingBuffer(void)
 }
 
 int USBSID_Class::USBSID_RingFree(void)
-{ /* The ringbuffer has no overflow protection, writing faster than the thread
+{ /* This ringbuffer has no overflow protection, writing faster than the thread
    * sends overwrites unsent data, use this for backpressure
    * Read without the lock, an estimate only. One slot stays unused */
   if (us_ringbuffer.is_allocated != 1) return 0;
@@ -1606,7 +1943,7 @@ int USBSID_Class::USBSID_RingFree(void)
 }
 
 int USBSID_Class::USBSID_RingDiff()
-{ /* Bytes waiting in the ring, counted across the wrap-around */
+{ /* Bytes waiting in the ring, counted across wrap-around */
   return (us_ringbuffer.ring_write - us_ringbuffer.ring_read + ring_size) % ring_size;
 }
 
@@ -1653,7 +1990,7 @@ void USBSID_Class::USBSID_FlushBuffer(void)
 
   /* A flush is a deadline, all that waits in the ring goes in this packet
    * Runs on the driver thread, USBSID_Flush() only raises flush_buffer
-   * More waiting than one packet holds keeps flush_buffer raised and the
+   * More waiting than one packet holds keeps flush_buffer raised and a
    * following thread loop sends the rest */
   const int rec = (withcycles == 1) ? 4 : 2;
   const int cap = (withcycles == 1) ? 61 : 63;
@@ -1746,7 +2083,7 @@ void USBSID_Class::USBSID_RingPopCycled(void)
   thread_buffer[buffer_pos++] = USBSID_RingGet();  /* n cycles low */
 
   if (flush_buffer == 1) {
-    /* Fill the packet from the ring before sending */
+    /* Fill a packet from the ring before sending */
     USBSID_FlushBuffer();
   } else if (buffer_pos == 61  /* >= 61 || >= 4 */
       || buffer_pos == len_out_buffer) {
@@ -1768,7 +2105,7 @@ void USBSID_Class::USBSID_RingPop(void)
   thread_buffer[buffer_pos++] = USBSID_RingGet();  /* register */
   thread_buffer[buffer_pos++] = USBSID_RingGet();  /* value */
   if (flush_buffer == 1) {
-    /* Fill the packet from the ring before sending */
+    /* Fill a packet from the ring before sending */
     USBSID_FlushBuffer();
   } else if (buffer_pos == 63  /* >= 61 || >= 4 */
     || buffer_pos == len_out_buffer) {
@@ -1777,6 +2114,116 @@ void USBSID_Class::USBSID_RingPop(void)
   }
   return;
 }
+
+#ifdef USBSID_OUT_TIMING
+/* Opt-in OUT timing stats, measurement only, off unless USBSID_OUT_TIMING is set */
+static inline int64_t us_now_ns(void)
+{
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+static inline int us_bucket(int64_t ns)
+{
+  static const int64_t lim[8] = {50000, 100000, 200000, 300000, 500000, 1000000, 2000000, 5000000};
+  for (int i = 0; i < 8; i++) if (ns < lim[i]) return i;
+  return 8;
+}
+
+void USBSID_Class::USBSID_OutTimingInit(void)
+{
+  out_timing.inited = true;
+  const char *e = getenv("USBSID_OUT_TIMING");
+  if (e == NULL || *e == '\0' || *e == '0') return;
+  out_timing.on = true;
+  const char *p = getenv("USBSID_OUT_TIMING_CSV");
+  if (p != NULL && *p != '\0') {
+    out_timing.csv_path = p;
+    out_timing.rows.reserve(2000000);
+  }
+}
+
+void USBSID_Class::USBSID_OutTimingSubmit(const uint8_t *buf, int len)
+{
+  if (!out_timing.inited) USBSID_OutTimingInit();
+  if (!out_timing.on) return;
+  OutTiming &t = out_timing;
+  const int64_t now = us_now_ns();
+  int writes = 0;
+  int64_t cycles = 0;
+  const int type = buf[0] >> 6;
+  if (type == CYCLED_WRITE) {
+    for (int i = 1; i + 3 < len; i += 4) cycles += (int64_t)((buf[i + 2] << 8) | buf[i + 3]);
+    writes = (len - 1) / 4;
+  } else if (type == WRITE) {
+    writes = (len - 1) / 2;
+  }
+  if (t.packets == 0) t.t_first = now;
+  t.gap_cur = (t.packets == 0) ? 0 : now - t.t_prev_complete;
+  if (us_clkrate > 0) t.audio_ns += cycles * 1000000000LL / us_clkrate;
+  t.lead_cur = t.audio_ns - (now - t.t_first);
+  if (now - t.t_first >= 1000000000LL && us_clkrate > 0 && cycles > 0) {
+    if (t.min_lead == INT64_MAX) t.min_lead = t.lead_cur;
+    else if (t.lead_cur < t.min_lead) { t.min_lead = t.lead_cur; t.decreases++; }
+  }
+  t.t_submit = now;
+  t.cycles_cur = cycles;
+  t.writes_cur = writes;
+  t.writes += writes;
+  t.packets++;
+  t.gap_hist[us_bucket(t.gap_cur)]++;
+  if (t.gap_cur > t.max_gap) t.max_gap = t.gap_cur;
+}
+
+void USBSID_Class::USBSID_OutTimingComplete(void)
+{
+  OutTiming &t = out_timing;
+  const int64_t now = us_now_ns();
+  const int64_t lat = now - t.t_submit;
+  t.t_prev_complete = t.t_last_complete = now;
+  t.completed++;
+  t.lat_hist[us_bucket(lat)]++;
+  if (lat > t.max_lat) t.max_lat = lat;
+  if (!t.csv_path.empty())
+    t.rows.push_back({t.t_submit - t.t_first, lat, t.gap_cur, t.cycles_cur, t.lead_cur, t.writes_cur});
+}
+
+void USBSID_Class::USBSID_OutTimingReport(void)
+{
+  OutTiming &t = out_timing;
+  t.on = false;  /* report once */
+  if (t.packets == 0) return;
+  const double wall = (double)((t.t_last_complete > t.t_first ? t.t_last_complete : t.t_submit) - t.t_first) / 1e9;
+  static const char *nm[9] = {"<50", "<100", "<200", "<300", "<500", "<1000", "<2000", "<5000", ">=5000"};
+  fprintf(stderr, "[USBSID] OUT timing: packets %llu writes %llu wall %.3f s, %.0f packets/s %.0f writes/s\n",
+    (unsigned long long)t.packets, (unsigned long long)t.writes, wall,
+    wall > 0 ? t.packets / wall : 0.0, wall > 0 ? t.writes / wall : 0.0);
+  fprintf(stderr, "[USBSID] OUT timing: max gap %.1f us, max lat %.1f us, clkrate %ld\n",
+    t.max_gap / 1000.0, t.max_lat / 1000.0, us_clkrate);
+  fprintf(stderr, "[USBSID] OUT timing: gap_us hist (bucket us:count)");
+  for (int i = 0; i < 9; i++) fprintf(stderr, " %s:%llu", nm[i], (unsigned long long)t.gap_hist[i]);
+  fprintf(stderr, "\n[USBSID] OUT timing: lat_us hist (bucket us:count)");
+  for (int i = 0; i < 9; i++) fprintf(stderr, " %s:%llu", nm[i], (unsigned long long)t.lat_hist[i]);
+  if (t.min_lead == INT64_MAX) fprintf(stderr, "\n[USBSID] OUT timing: min lead n/a, lead decreases %lld\n", (long long)t.decreases);
+  else fprintf(stderr, "\n[USBSID] OUT timing: min lead %.1f us (after 1 s), lead decreases %lld\n",
+    t.min_lead / 1000.0, (long long)t.decreases);
+  if (!t.csv_path.empty()) {
+    FILE *f = fopen(t.csv_path.c_str(), "w");
+    if (f == NULL) {
+      fprintf(stderr, "[USBSID] OUT timing: cannot open csv %s\n", t.csv_path.c_str());
+    } else {
+      fprintf(f, "idx,t_submit_us,lat_us,gap_us,writes,cycles,lead_us\n");
+      for (size_t i = 0; i < t.rows.size(); i++) {
+        const OutTiming::Row &r = t.rows[i];
+        fprintf(f, "%zu,%.1f,%.1f,%.1f,%d,%lld,%.1f\n", i, r.t_submit_ns / 1000.0, r.lat_ns / 1000.0,
+          r.gap_ns / 1000.0, r.writes, (long long)r.cycles, r.lead_ns / 1000.0);
+      }
+      fclose(f);
+      fprintf(stderr, "[USBSID] OUT timing: csv %s rows %zu\n", t.csv_path.c_str(), t.rows.size());
+    }
+  }
+}
+#endif  /* USBSID_OUT_TIMING */
 
 void USBSID_Class::USBSID_SendThreadBuffer(void)
 { /* Driver thread only, us_mutex held on entry and on return
@@ -1792,6 +2239,9 @@ void USBSID_Class::USBSID_SendThreadBuffer(void)
   if (!transfer_out_pending && transfer_out != NULL) {  /* NULL after LIBUSB_StopTransfers() */
     memset(out_buffer, 0, len_out_buffer);
     memcpy(out_buffer, thread_buffer, len);
+#ifdef USBSID_OUT_TIMING
+    if (out_timing.on || !out_timing.inited) USBSID_OutTimingSubmit(thread_buffer, len);
+#endif
     transfer_out_pending = true;
     const int err = libusb_submit_transfer(transfer_out);
     if (err < 0) {
@@ -1799,9 +2249,10 @@ void USBSID_Class::USBSID_SendThreadBuffer(void)
       out_failures++;
       LIBUSB_CheckLost(err);
     } else {
-      libusb_handle_events_completed(ctx, NULL);
+      struct timeval tv = {0, 100000};  // 100 ms
+      libusb_handle_events_timeout_completed(ctx, &tv, NULL);
 #ifdef USE_VENDOR_ITF
-      struct timeval tv = {0, 500};  // 0.5 ms
+      tv = {0, 500};  // 0.5 ms
       libusb_handle_events_timeout_completed(ctx, &tv, NULL);
 #endif
     }
@@ -1851,7 +2302,7 @@ uint_fast64_t USBSID_Class::USBSID_WaitForCycle(uint_fast16_t cycles)
 int USBSID_Class::LIBUSB_OpenDevice(void)
 {
   USBDBG(stdout, "[USBSID] Open device\n");
-  /* Count the devices in the device list */
+  /* Count devices in the device list */
   struct libusb_device **devs;
   ssize_t cnt = libusb_get_device_list(ctx, &devs);
   if (cnt < 0) {
@@ -1872,7 +2323,7 @@ int USBSID_Class::LIBUSB_OpenDevice(void)
   };
   std::vector<Candidate> candidates;
 
-  /* Find the target wanted by serial and assign the index requested */
+  /* Find a target wanted by serial and assign the requested index */
   for (ssize_t i = 0; i < cnt; i++) {
     struct libusb_device_descriptor desc;
     if (libusb_get_device_descriptor(devs[i], &desc) < 0) continue;
@@ -1895,9 +2346,9 @@ int USBSID_Class::LIBUSB_OpenDevice(void)
           devh = probe;
           opened_serial = serial;
           target = devs[i];
-          break; /* Break out of the loop if this is the one wanted */
+          break; /* Leave this loop if this is the wanted device */
         }
-        /* Close the device if not the one wanted */
+        /* Close this device if it is not the wanted one */
         libusb_close(probe);
       }
     } else { /* If no serial given collect for index selection */
@@ -1951,6 +2402,7 @@ int USBSID_Class::LIBUSB_OpenDevice(void)
    * Auto-detach makes libusb detach/reattach the kernel driver
    * around libusb_claim_interface / libusb_release_interface */
   rc = libusb_set_auto_detach_kernel_driver(devh, 1);
+  us_AutoDetach = (rc == 0);
   if (rc == LIBUSB_ERROR_NOT_SUPPORTED) {
     rc = 0;
   } else if (rc < 0) {
@@ -1970,17 +2422,26 @@ void USBSID_Class::LIBUSB_CloseDevice(void)
     /* no need to detach again... */
     rc = libusb_release_interface(devh, start_if);
 #else
-    libusb_release_interface(devh, 0);
+    /* Release data interface first: CDC-ACM probe on interface 0 fails with
+     * EBUSY while interface 1 is claimed */
     libusb_release_interface(devh, 1);
+    libusb_release_interface(devh, 0);
 
-    rc = libusb_attach_kernel_driver(devh, 0);
-    /* Device already gone after reboot (e.g. bootloader) is expected */
-    if (rc < 0 && rc != LIBUSB_ERROR_NOT_FOUND && rc != LIBUSB_ERROR_NO_DEVICE) {
-      fprintf(stderr, "Attach error on interface 0: %s\n", libusb_error_name(rc));
+    /* Auto-detach reattaches kernel driver on release, second attach fails
+     * with EBUSY and probes twice */
+    if (!us_AutoDetach) {
+      rc = libusb_attach_kernel_driver(devh, 0);
+      /* Expected: device gone after reboot (e.g. bootloader), or no kernel
+       * driver attach support (Windows WinUSB backend) */
+      if (rc < 0 && rc != LIBUSB_ERROR_NOT_FOUND && rc != LIBUSB_ERROR_NO_DEVICE
+          && rc != LIBUSB_ERROR_NOT_SUPPORTED) {
+        fprintf(stderr, "Attach error on interface 0: %s\n", libusb_error_name(rc));
+      }
     }
 #endif
     libusb_close(devh);
     devh = NULL;
+    us_AutoDetach = false;
   }
   return;
 }
@@ -2017,12 +2478,12 @@ int USBSID_Class::LIBUSB_DetachKernelDriver(void)
 {
   USBDBG(stdout, "[USBSID] Detach kernel driver\n");
   /* USBSID-Pico acts as a CDC-ACM device and on Linux it's
-   * highly probable that the OS already attached the cdc-acm
-   * driver the moment it got plugged in.
-   * On device close the drivers need to be detached from all
-   * the USB interfaces to return to previous functionalities.
-   * The CDC-ACM Class defines two interfaces:
-   * the Control interface and the Data interface.
+   * highly probable that the OS already attached a cdc-acm
+   * driver as soon as it got plugged in.
+   * On device close these drivers need to be detached from all
+   * USB interfaces to return to previous functionalities.
+   * A CDC-ACM Class defines two interfaces:
+   * a Control interface and a Data interface.
    */
     int start_if, end_if;
     /* macOS needs Vendor interface 4, others can stay with 0, 1 */
@@ -2093,13 +2554,13 @@ int USBSID_Class::LIBUSB_ConfigureDevice(void)
  *
  * The request is rounded up to a multiple of LEN_IN_BUFFER plus
  * LEN_IN_XFER - LEN_IN_BUFFER bytes of room, on CDC (Linux, Windows)
- * both are 1 and the request stays len
+ * both are 1 and a request stays len
  *
  * Vendor interface on macOS (LEN_IN_BUFFER 64, LEN_IN_XFER 128):
- * the request must be at least the 64 byte max packet size, a shorter
+ * a request must be at least 64 bytes (max packet size), a shorter
  * request ends in LIBUSB_ERROR_OVERFLOW and halts the endpoint, all reads
- * fail with LIBUSB_ERROR_PIPE until the halt is cleared
- * An exact 64 byte reply is followed by a zero length packet, the extra
+ * fail with LIBUSB_ERROR_PIPE until this halt is cleared
+ * An exact 64 byte reply is followed by a zero length packet, extra
  * room lets that packet end this transfer, else the following read gets it
  * and all later replies arrive one read late
  *
@@ -2132,11 +2593,59 @@ int USBSID_Class::LIBUSB_ReadIn(unsigned char *buff, size_t len, int *actual_len
 }
 
 /**
+ * @brief Bulk IN read of one reply with a bounded timeout, returns bytes copied or -1
+ *
+ * Sizes its request like LIBUSB_ReadIn(), a want of 64 bytes or more gets
+ * room for one more 64 byte packet on every interface: the zero length
+ * packet after an exact multiple of 64 bytes ends this transfer
+ * (CDC: 128 byte request for a 64 byte reply)
+ * Drains a late reply with LIBUSB_DrainIn() on timeout or error
+ *
+ * @param buff destination, receives at most want bytes
+ * @param want number of bytes wanted
+ * @param timeout_ms transfer timeout in milliseconds
+ */
+int USBSID_Class::LIBUSB_ReadReply(unsigned char *buff, size_t want, int timeout_ms)
+{
+  if (devh == NULL || buff == NULL || want == 0) return -1;
+  const size_t mps = 64;  /* Full speed bulk max packet size */
+  size_t req = ((want + LEN_IN_BUFFER - 1) / LEN_IN_BUFFER) * LEN_IN_BUFFER;
+  req += LEN_IN_XFER - LEN_IN_BUFFER;  /* room for the zero length packet */
+  if (want >= mps) {
+    const size_t zlp_req = ((want + mps - 1) / mps) * mps + mps;
+    if (req < zlp_req) req = zlp_req;
+  }
+  unsigned char packet[LEN_IN_XFER > 128 ? LEN_IN_XFER : 128];
+  std::vector<unsigned char> large;
+  unsigned char *in = packet;
+  if (req > sizeof(packet)) {
+    large.resize(req);
+    in = large.data();
+  }
+  int got = 0;
+  int ret = libusb_bulk_transfer(devh, EP_IN_ADDR, in, (int)req, &got, timeout_ms);
+  if (ret == LIBUSB_ERROR_PIPE || ret == LIBUSB_ERROR_OVERFLOW) {
+    libusb_clear_halt(devh, EP_IN_ADDR);  /* keep the following read working */
+  }
+  LIBUSB_CheckLost(ret);
+  if (ret < 0) {
+    USBERR(stderr, "[USBSID] Error reading reply of %d bytes: %d, %s: %s\n",
+      (int)want, ret, libusb_error_name(ret), libusb_strerror((enum libusb_error)ret));
+    if (!device_lost) LIBUSB_DrainIn();  /* drop a late reply */
+    return -1;
+  }
+  if (got > (int)want) got = (int)want;
+  if (got > 0) memcpy(buff, in, (size_t)got);
+  return got;
+}
+
+/**
  * @brief Discard stale IN data left by an earlier host process
  *
- * Open and reconnect only, runs synchronously before the async transfers
- * and any command, short timeout (LIBUSB_TIMEOUT is 0 (infinite) on CDC)
- * Drains EP_IN_ADDR, the CDC IN endpoint or the vendor IN endpoint on macOS
+ * Runs synchronously on open and reconnect, before the async transfers and
+ * any command, and after a failed reply read, short timeout (LIBUSB_TIMEOUT
+ * is 0 (infinite) on CDC)
+ * Drains EP_IN_ADDR, the CDC IN endpoint (vendor IN endpoint on macOS)
  */
 void USBSID_Class::LIBUSB_DrainIn(void)
 {
@@ -2283,7 +2792,7 @@ void USBSID_Class::LIBUSB_StopTransfers(void)
 {
   USBDBG(stdout, "[USBSID] Stopping transfers\n");
 
-  /* Keep the pending flags, only the callbacks clear them
+  /* Keep pending flags, only the callbacks clear them
    * A transfer libusb cancels (timeout) returns NOT_FOUND with its callback still due */
   if (transfer_out) {
     rc = libusb_cancel_transfer(transfer_out);
@@ -2340,6 +2849,11 @@ int USBSID_Class::LIBUSB_Setup(bool start_threaded, bool with_cycles)
   rc = read_completed = write_completed = -1;
   features = -1;  /* Firmware may differ from the last open */
   fwversion = -1;
+  pcbversion = -1;  /* Board may differ from the last open */
+  numsids = 0;
+  fmoplsid = -1;
+  socketconfig = -1;
+  clk_retrieved = 0;
   device_lost = false;
   out_failures = 0;
   threaded = start_threaded;
@@ -2388,7 +2902,7 @@ int USBSID_Class::LIBUSB_Setup(bool start_threaded, bool with_cycles)
     goto out;
   }
 
-  if (rc > 0 && rc == 7) {  /* 7 for the return size of the encoding */
+  if (rc > 0 && rc == 7) {  /* 7 for return size of the encoding */
     rc = 0;
   }
 
@@ -2401,7 +2915,7 @@ out:
 int USBSID_Class::LIBUSB_Exit(void)
 {
   /* Runs when devh is set, rc is not checked, a failed LIBUSB_Setup() or a transfer
-   * error leaves rc < 0 with the device open and its interface claimed, on MacOS
+   * error leaves rc < 0 with its device open and interface claimed, on MacOS
    * that locks the device for retries and for all other processes */
   if (devh) {
 #ifdef USBSID_SID_STREAM
@@ -2415,6 +2929,9 @@ int USBSID_Class::LIBUSB_Exit(void)
     USBSID_Reset();
     #endif
     LIBUSB_StopTransfers();  /* uses the pending flags to cancel and wait */
+#ifdef USBSID_OUT_TIMING
+    if (out_timing.on) USBSID_OutTimingReport();
+#endif
     LIBUSB_FreeInBuffer();
     LIBUSB_FreeOutBuffer();
     LIBUSB_CloseDevice();
@@ -2457,6 +2974,9 @@ void LIBUSB_CALL USBSID_Class::usb_out(struct libusb_transfer *transfer)
     USBERR(stderr, "[USBSID] Sent data length %d is different from the defined buffer length: %d or actual length %d\n",
       transfer->length, self->len_out_buffer, transfer->actual_length);
   }
+#ifdef USBSID_OUT_TIMING
+  if (self->out_timing.on) self->USBSID_OutTimingComplete();
+#endif
   self->transfer_out_pending = false;
 }
 

@@ -123,6 +123,7 @@ namespace Editor
 		, m_ConvertLegacyDriverTableDefaultColors(false)
 		, m_ActivationFocusOnComponent(false)
 		, m_StopEmulationIfDriverStops(true)
+		, m_USBSIDAutoFallback(false)
 	{
 	}
 
@@ -638,6 +639,9 @@ namespace Editor
 				device_index = i;
 		}
 
+		// A manual choice stays when a lost board returns
+		m_USBSIDAutoFallback = false;
+
 		// Step to the first following device that accepts the switch, reSID always does
 		ExecutionHandler::OutputDevice device = current_device;
 
@@ -673,18 +677,21 @@ namespace Editor
 				DoStop();
 
 			m_ExecutionHandler->SetOutputDevice(ExecutionHandler::OutputDevice::RESID);
+			m_USBSIDAutoFallback = true;
 			SetStatusBarMessage(" USBSID-Pico disconnected, output set to reSID", 5000);
 			break;
 
 		case Emulation::USBSid::Event::Reconnected:
-			// Return to the board unless another output was chosen meanwhile
-			if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::RESID)
+			// Return to the board unless an output was chosen by hand meanwhile
+			if (m_USBSIDAutoFallback && m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::RESID)
 			{
 				if (IsPlaying())
 					DoStop();
 
 				m_ExecutionHandler->SetOutputDevice(ExecutionHandler::OutputDevice::USBSID);
 			}
+
+			m_USBSIDAutoFallback = false;
 
 			SetStatusBarMessage(m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::USBSID
 				? " USBSID-Pico reconnected, output set to USBSID-Pico"

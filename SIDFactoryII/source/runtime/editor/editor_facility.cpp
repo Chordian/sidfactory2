@@ -70,6 +70,8 @@ namespace Editor
 	// The edit screen is laid out for three tracks in the standard width, the maximum is the one main accepts
 	static const int StandardClientWidth = 1280;
 	static const int MaximumClientWidth = 4096;
+	// Every SID plays three tracks
+	static const int MaximumTrackCount = static_cast<int>(ExecutionHandler::MaxSIDCount) * 3;
 
 	EditorFacility::EditorFacility(Viewport* inViewport)
 		: m_Viewport(inViewport)
@@ -80,8 +82,12 @@ namespace Editor
 		, m_IsFullScreen(false)
 		, m_ClientWidthFollowsDriver(false)
 		, m_MinimumClientWidth(inViewport->GetClientWidth())
+		, m_RequestedChannelCount(1)
 		, m_SelectedColorScheme(0)
 		, m_ScreenAfterResize(nullptr)
+		, m_LoadFailure(LoadFailure::None)
+		, m_LoadFailureTrackCount(0)
+		, m_LoadFailureRequiredWidth(0)
 	{
 		ConfigFile& config = Global::instance().GetConfig();
 		IPlatform& platform = Global::instance().GetPlatform();
@@ -381,8 +387,11 @@ namespace Editor
 		// Stereo output while a SID is panned left or right, mono otherwise
 		const unsigned int wanted_channel_count = m_ExecutionHandler->GetWantedChannelCount();
 
-		if (wanted_channel_count != m_AudioStream->GetChannelCount())
+		if (wanted_channel_count != m_RequestedChannelCount)
+		{
+			m_RequestedChannelCount = wanted_channel_count;
 			m_AudioStream->SetChannelCount(wanted_channel_count);
+		}
 
 		// Handle overlay flip
 		UpdateOverlayEnableDisable();
@@ -429,7 +438,7 @@ namespace Editor
 				if (LoadFile(path_and_filename))
 					ForceRequestScreen(m_EditScreen.get());
 				else
-					m_CurrentScreen->GetComponentsManager().StartDialog(std::make_shared<DialogMessage>("Invalid file", "The selected file is not compatible with SID Factory II.", DefaultDialogWidth, true, []() {})); });
+					StartLoadFailureDialog(m_CurrentScreen); });
 		}
 	}
 
@@ -624,6 +633,8 @@ namespace Editor
 		std::shared_ptr<DriverInfo> driver_info = std::make_shared<DriverInfo>();
 		std::shared_ptr<Utility::C64File> c64_file = nullptr;
 
+		m_LoadFailure = LoadFailure::InvalidFile;
+
 		if (Utility::ReadFile(inPathAndFilename, max_file_size, &data, data_size))
 		{
 			// Try to parse the data immediately
@@ -632,7 +643,14 @@ namespace Editor
 			if (c64_file != nullptr)
 				driver_info->Parse(*c64_file);
 
-			if (driver_info->IsValid() && DoesDriverFitWindow(*driver_info))
+			if (driver_info->IsValid())
+			{
+				m_LoadFailureTrackCount = driver_info->GetMusicData().m_TrackCount;
+				m_LoadFailureRequiredWidth = GetRequiredClientWidth(m_LoadFailureTrackCount);
+				m_LoadFailure = CheckDriverFit(*driver_info);
+			}
+
+			if (m_LoadFailure == LoadFailure::None)
 			{
 				m_DriverInfo->GetAuxilaryDataCollection().Reset();
 				m_DriverInfo = driver_info;
@@ -672,21 +690,56 @@ namespace Editor
 			delete[] static_cast<char*>(data);
 		}
 
-		return driver_info->IsValid() && DoesDriverFitWindow(*driver_info);
+		return m_LoadFailure == LoadFailure::None;
 	}
 
 
 	bool EditorFacility::DoesDriverFitWindow(const DriverInfo& inDriverInfo) const
 	{
+		return CheckDriverFit(inDriverInfo) == LoadFailure::None;
+	}
+
+
+	EditorFacility::LoadFailure EditorFacility::CheckDriverFit(const DriverInfo& inDriverInfo) const
+	{
 		const int track_count = inDriverInfo.GetMusicData().m_TrackCount;
+
+		if (track_count > MaximumTrackCount)
+		{
+			Logging::instance().Error("Driver has %d tracks, maximum is %d", track_count, MaximumTrackCount);
+
+			return LoadFailure::TooManyTracks;
+		}
+
 		const int required_width = GetRequiredClientWidth(track_count);
 
 		if (required_width <= MaximumClientWidth)
-			return true;
+			return LoadFailure::None;
 
-		Logging::instance().Error("The driver has %d tracks and needs a window width of %d, the maximum is %d", track_count, required_width, MaximumClientWidth);
+		Logging::instance().Error("Driver has %d tracks and needs window width %d, maximum is %d", track_count, required_width, MaximumClientWidth);
 
-		return false;
+		return LoadFailure::DriverTooWide;
+	}
+
+
+	// Explain why last LoadFile call failed
+	void EditorFacility::StartLoadFailureDialog(ScreenBase* inCallerScreen)
+	{
+		std::string title = "Invalid file";
+		std::string message = "The selected file is not compatible with SID Factory II.";
+
+		if (m_LoadFailure == LoadFailure::TooManyTracks)
+		{
+			title = "Too many tracks";
+			message = "The driver has " + std::to_string(m_LoadFailureTrackCount) + " tracks, maximum is " + std::to_string(MaximumTrackCount) + ".";
+		}
+		else if (m_LoadFailure == LoadFailure::DriverTooWide)
+		{
+			title = "Driver too wide";
+			message = "The driver has " + std::to_string(m_LoadFailureTrackCount) + " tracks and needs a window width of " + std::to_string(m_LoadFailureRequiredWidth) + ", maximum is " + std::to_string(MaximumClientWidth) + ".";
+		}
+
+		inCallerScreen->GetComponentsManager().StartDialog(std::make_shared<DialogMessage>(title, message, DefaultDialogWidth, true, []() { }));
 	}
 
 
@@ -1239,10 +1292,11 @@ namespace Editor
 				on_success();
 			else
 			{
-				if (LoadAndConvertFile(inSelectedFilename, inCallerScreen, on_success))
+				// A refused SF2 driver is no conversion candidate
+				if (m_LoadFailure == LoadFailure::InvalidFile && LoadAndConvertFile(inSelectedFilename, inCallerScreen, on_success))
 					return;
 
-				inCallerScreen->GetComponentsManager().StartDialog(std::make_shared<DialogMessage>("Invalid file", "The selected file is not compatible with SID Factory II.", DefaultDialogWidth, true, []() { }));
+				StartLoadFailureDialog(inCallerScreen);
 			}
 		};
 

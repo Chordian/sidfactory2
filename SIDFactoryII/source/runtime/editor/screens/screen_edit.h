@@ -269,6 +269,9 @@ namespace Editor
 		int m_PlaybackCurrentEventPos;
 		bool m_StopEmulationIfDriverStops;
 
+		// Set while reSID stands in for a lost USBSID-Pico
+		bool m_USBSIDAutoFallback;
+
 		// Added configuration
 		bool m_ConvertLegacyDriverTableDefaultColors;
 

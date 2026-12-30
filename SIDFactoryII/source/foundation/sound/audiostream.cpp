@@ -59,7 +59,7 @@ namespace Foundation
 	}
 
 
-	void AudioStream::Open()
+	bool AudioStream::Open()
 	{
 		SDL_AudioSpec audio_spec;
 
@@ -70,7 +70,7 @@ namespace Foundation
 		audio_spec.freq = m_Frequency;
 		audio_spec.samples = static_cast<unsigned short>(m_BufferDuration);
 
-		SDL_AudioSpec audio_spec_created;
+		SDL_AudioSpec audio_spec_created = {};
 
 		// No callback runs before the device is unpaused: the feeder learns the layout first
 		if (m_StreamFeeder != nullptr)
@@ -81,8 +81,11 @@ namespace Foundation
 		if (m_AudioDeviceID == 0)
 		{
 			Utility::Logging::instance().Error("Could not open audio device. SDL Error: %s", SDL_GetError());
+			return false;
 		}
+
 		Utility::Logging::instance().Info("Audio device frequency: %d, channels: %d", audio_spec_created.freq, audio_spec_created.channels);
+		return true;
 	}
 
 
@@ -118,14 +121,24 @@ namespace Foundation
 	{
 		const unsigned int channel_count = inChannelCount == 2 ? 2 : 1;
 
-		if (channel_count == m_ChannelCount)
+		// A closed device is opened again even with an unchanged count
+		if (channel_count == m_ChannelCount && m_AudioDeviceID != 0)
 			return;
+
+		const unsigned int previous_channel_count = m_ChannelCount;
 
 		Close();
 
 		m_ChannelCount = channel_count;
 
-		Open();
+		if (!Open() && previous_channel_count != channel_count)
+		{
+			Utility::Logging::instance().Warning("Reopening audio device with %u channel(s) failed, going back to %u", channel_count, previous_channel_count);
+
+			m_ChannelCount = previous_channel_count;
+
+			Open();
+		}
 
 		if (m_IsRunning && m_AudioDeviceID != 0)
 			SDL_PauseAudioDevice(m_AudioDeviceID, 0);
