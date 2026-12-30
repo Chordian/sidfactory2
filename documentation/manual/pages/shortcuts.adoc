@@ -3,6 +3,9 @@
 The tables below list every keyboard shortcut and its purpose, with separate
 columns for the Windows and macOS key mappings.
 
+*NOTE:* On macOS, the *Delete* key corresponds to Forward Delete
+(*Fn+Delete*).
+
 === Startup
 
 [cols="3,3,4",options="header"]
@@ -71,6 +74,9 @@ columns for the Windows and macOS key mappings.
 | Shift + [Key below ESC] | Shift + Minus | Very fast forward
 | Escape | Escape | Stop playing
 |===
+
+*NOTE:* _[Key below ESC]_ refers to the key directly below the *Esc*
+key.
 
 === Tracks
 

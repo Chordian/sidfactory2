@@ -22,8 +22,8 @@ this happens you will have to simplify the tune in the original editor.
 
 == MOD conversions
 
-* You can optionally specify a switch for selecting the channel to leave out
-when converting from 4 to 3 channels.
+* When converting from 4 to 3 channels, a dialog box asks you to select
+which of the four channels to leave out.
 * It converts arpeggio, slides, portamento (to tienote), vibrato, volume (as
 note-focus ADSR commands), and break/jump cuts the sequences short.
 * Tempo changes are not currently supported, but the first tempo command set

@@ -497,6 +497,9 @@ Loading a different driver will change the layout of tables on the right
 side of the window. Different drivers have different capabilities. Some
 have much fewer tables but make up for it by being tiny.
 
+The startup screen shows the name of the driver that is currently
+loaded.
+
 ____
 *TIP:* To study the rastertime, drag-and-drop an SF2 file into VICE and
 type SYS4093.
@@ -606,6 +609,9 @@ _user.default.ini_. You can use this as a starting point by renaming it
 to _user.ini._ On macOS and linux, your _user.ini_ file should be placed
 in the folder _~/.config/sidfactory2/_
 
+The _user.default.ini_ file is the authoritative source for all
+available settings and their default values.
+
 INI files for the color schemes are location in the _color_schemes_
 sub directory and can be selected by specifying a numeric value for an
 entry in the _config.ini_ file. Again, refer to that file for more
@@ -642,7 +648,8 @@ taking up less memory.
 
 ____
 *NOTE:* Currently, SID Factory II actually does *not* optimize the song
-when packing!
+when packing! The _Optimize_ entry in the utilities list does that as a
+separate step.
 ____
 
 Although you can optimize if you are running out of both commands and

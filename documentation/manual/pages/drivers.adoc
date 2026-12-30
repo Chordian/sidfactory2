@@ -3,6 +3,11 @@ values in their data tables. Driver files are named
 _sf2driver<major>_<minor>.prg_ and, for multi SID variants,
 _sf2driver<major>_<minor>_<sids>sid.prg_.
 
+Some versions also exist as point revisions, marked with an extra _01_
+in the file name (e.g. _sf2driver11_04_01.prg_). The drivers folder also
+contains _sf2driver_np20_00.prg_, a special driver used when converting
+tunes from JCH’s NewPlayer 20 (see the Converting chapter).
+
 == Driver 11 – The Standard
 
 The original default driver, loaded when you start the editor. It is the

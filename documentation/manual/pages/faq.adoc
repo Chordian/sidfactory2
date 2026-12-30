@@ -28,7 +28,7 @@ See the first entry above for information about how to contact us.
 
 SID Factory II is still in BETA and some features are still missing.
 
-The following features should definitely be added some time in the future:
+The following features are not supported yet:
 
 * Multispeed
 * Load/Save instruments
