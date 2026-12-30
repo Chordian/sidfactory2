@@ -7,6 +7,11 @@ on:
       - 'README.md'
       - 'tools/**'
   workflow_dispatch:
+    branches:
+      - master
+    paths-ignore:
+      - 'README.md'
+      - 'tools/**'
 jobs:
   build:
     name: Build executable
@@ -14,10 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Install Dependencies
-        run: >
-          sudo apt-get update &&
-          sudo apt-get -y install
-          libsdl2-dev libjack-jackd2-dev libusb-1.0-0-dev pkg-config
+        run: sudo apt-get update && sudo apt-get -y install libsdl2-dev libjack-jackd2-dev libusb-1.0-0-dev pkg-config
       - name: Build binaries
         run: LINUXAUDIO=JACK make dist
       - name: Upload artifact

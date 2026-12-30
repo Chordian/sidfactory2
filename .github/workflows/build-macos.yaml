@@ -7,14 +7,19 @@ on:
       - 'README.md'
       - 'tools/**'
   workflow_dispatch:
+    branches:
+      - master
+    paths-ignore:
+      - 'README.md'
+      - 'tools/**'
 jobs:
   build:
     name: Build executable
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v2
       - name: Install extra build tooling
-        run: brew install gnu-sed librsvg
+        run: brew install gnu-sed librsvg 
       - name: Build binaries
         run: (cd macos && make raw)
       - name: Upload artifact
