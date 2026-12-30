@@ -19,6 +19,9 @@
 # Make a complete distribution:
 #   make dist
 #
+# Build the PDF user manual:
+#   make docs
+#
 # Clean build artifacts:
 #   make clean
 #
@@ -49,7 +52,7 @@ LINKER_FLAGS=$(shell sdl2-config --libs) -lstdc++ -flto
 
 # USBSID-Pico driver
 # Goals clean and ubuntu (build in a container) need no host libraries
-ifneq ($(filter-out clean ubuntu,$(or $(MAKECMDGOALS),all)),)
+ifneq ($(filter-out clean docs ubuntu,$(or $(MAKECMDGOALS),all)),)
   ifneq ($(shell pkg-config --exists libusb-1.0 && echo found),found)
     $(error libusb-1.0 and pkg-config are required for USBSID-Pico output, see DEVELOPMENT.md)
   endif
@@ -125,6 +128,14 @@ $(ARTIFACTS_FOLDER)/config/config.ini: $(ARTIFACTS_FOLDER)/config ${PROJECT_ROOT
 
 $(ARTIFACTS_FOLDER)/config:
 	mkdir -p $@
+
+# Build the PDF user manual from the AsciiDoc sources
+.PHONY: docs
+docs:
+	asciidoctor-pdf --failure-level WARN \
+		-a pdf-theme=documentation/manual/theme.yml \
+		-o dist/documentation/user_manual.pdf \
+		documentation/manual/manual.adoc
 
 # Create a distribution folder with executables and resources
 .PHONY: dist
