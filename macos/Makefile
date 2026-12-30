@@ -65,7 +65,6 @@ LINKER_FLAGS=\
 	-framework Security \
 	-lobjc \
 	-F./App/Contents/Frameworks \
-	-lstdc++ \
 	-flto \
 	-Wl,-rpath,@executable_path/../Frameworks \
 	-target $(TARGET)
