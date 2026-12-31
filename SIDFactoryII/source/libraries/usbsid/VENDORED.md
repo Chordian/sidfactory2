@@ -1,7 +1,7 @@
 # Vendored USBSID-Pico driver
 
 - source: https://github.com/LouDnl/USBSID-Pico-driver
-- commit: dc9670f
+- commit: 25f1a83
 - files from `src/`: `USBSID.cpp`, `USBSID.h`, `USBSID_Manager.cpp`, `USBSID_Manager.h`, `usbsid_protocol.h`
 - files from repository root: `README.md`, `LICENSE`, `LICENSE-EXCEPTION`
 

@@ -450,6 +450,28 @@ int USBSID_Class::USBSID_GetSocketSIDType2(int socket, uint8_t socket_config[])
   }
 };
 
+/* Display names in ChipType order */
+static const char * const chip_type_names[] = {
+  "MOS", "Unknown", "SKPico", "ARMSID", "ARM2SID", "FPGASID",
+  "RedipSID", "PDSID", "BackSID", "SIDEmu", "TESID"
+};
+static_assert(sizeof(chip_type_names) / sizeof(chip_type_names[0]) == CHIP_COUNT,
+              "every ChipType needs a name");
+
+const char* USBSID_Class::USBSID_ChipTypeName(int chip_type)
+{
+  return (chip_type >= 0 && chip_type < CHIP_COUNT) ? chip_type_names[chip_type] : "Unknown";
+};
+
+/* Display names in SIDType order: 0 = unknown, 1 = N/A, 2 = MOS8580, 3 = MOS6581, 4 = FMOpl */
+static const char * const sid_type_names[] = { "Unknown", "N/A", "8580", "6581", "FMOpl" };
+
+const char* USBSID_Class::USBSID_SIDTypeName(int sid_type)
+{
+  const int count = (int)(sizeof(sid_type_names) / sizeof(sid_type_names[0]));
+  return (sid_type >= 0 && sid_type < count) ? sid_type_names[sid_type] : "Unknown";
+};
+
 /**
  * @brief Read the READ_CONFIG reply and check its markers, returns 64 or -1
  *
@@ -879,6 +901,66 @@ int USBSID_Class::USBSID_ReadResponse(unsigned char *buff, size_t len)
 }
 
 /**
+ * @brief Send one packet and read its reply with bounded timeouts, returns bytes read or a negative error
+ *
+ * Holds cmd_mutex over drain, send and read, never takes us_mutex
+ * Drains stale IN data before sending, a failed reply read drains a late reply
+ * A reply of 64 bytes or more gets room for its zero length packet
+ *
+ * @param out Bytes to send
+ * @param out_len Number of bytes to send, 1 or more
+ * @param in Destination, receives at most in_len bytes, NULL allowed with in_len 0
+ * @param in_len Number of reply bytes wanted, 0 sends without reading
+ * @param timeout_ms Timeout for send and reply each, 0 or less uses QUERY_TIMEOUT_MS
+ * @return Bytes read, -2 send failed, -1 bad arguments, reply failed or timeout
+ */
+int USBSID_Class::USBSID_Xfer(const uint8_t *out, int out_len, uint8_t *in,
+                              int in_len, int timeout_ms)
+{
+  if (!us_PortIsOpen || devh == NULL || out == NULL || out_len <= 0) return -1;
+  if (in_len < 0 || (in_len > 0 && in == NULL)) return -1;
+  if (timeout_ms <= 0) timeout_ms = QUERY_TIMEOUT_MS;  /* libusb treats 0 as infinite */
+  int got = 0;
+  pthread_mutex_lock(&cmd_mutex);
+  if (!device_lost) LIBUSB_DrainIn();  /* drop stale replies */
+  int sent = 0;
+  const int ret = libusb_bulk_transfer(devh, EP_OUT_ADDR, const_cast<uint8_t *>(out),
+    out_len, &sent, timeout_ms);
+  if (ret < 0 || sent != out_len) {
+    USBERR(stderr, "[USBSID] Error sending %d byte packet, sent %d: %d, %s\n",
+      out_len, sent, ret, libusb_error_name(ret));
+    LIBUSB_CheckLost(ret);
+    got = -2;
+  } else if (in_len > 0) {
+    got = LIBUSB_ReadReply(in, (size_t)in_len, timeout_ms);
+  }
+  pthread_mutex_unlock(&cmd_mutex);
+  return got;
+}
+
+/**
+ * @brief Read one reply with a bounded timeout, returns bytes read or -1
+ *
+ * Holds cmd_mutex, never takes us_mutex, sends nothing
+ * Drains nothing on timeout, a late reply stays readable for a later call
+ * A reply of 64 bytes or more gets room for its zero length packet
+ *
+ * @param in Destination, receives at most in_len bytes
+ * @param in_len Number of reply bytes wanted, 1 or more
+ * @param timeout_ms Reply timeout, 0 or less uses QUERY_TIMEOUT_MS
+ * @return Bytes read, -1 on bad arguments, failure or timeout
+ */
+int USBSID_Class::USBSID_Recv(uint8_t *in, int in_len, int timeout_ms)
+{
+  if (!us_PortIsOpen || devh == NULL || in == NULL || in_len <= 0) return -1;
+  if (timeout_ms <= 0) timeout_ms = QUERY_TIMEOUT_MS;  /* libusb treats 0 as infinite */
+  pthread_mutex_lock(&cmd_mutex);
+  const int got = LIBUSB_ReadReply(in, (size_t)in_len, timeout_ms, false);  /* late reply stays queued */
+  pthread_mutex_unlock(&cmd_mutex);
+  return got;
+}
+
+/**
  * @brief Request SID type on one clone chip SID
  *
  * Blocks up to CLONE_SET_TIMEOUT_MS. Board config changes only if
@@ -1184,6 +1266,7 @@ void USBSID_Class::USBSID_Write(unsigned char *buff, size_t len)
     libusb_handle_events_timeout_completed(ctx, &tv, NULL);
   }
   memcpy(out_buffer, buff, len);
+  transfer_out->length = len_out_buffer;
   transfer_out_pending = true;
   rc = libusb_submit_transfer(transfer_out);
   if (rc < 0) {
@@ -1232,6 +1315,7 @@ void USBSID_Class::USBSID_Write(unsigned char *buff, size_t len, uint16_t cycles
     libusb_handle_events_timeout_completed(ctx, &tv, NULL);
   }
   memcpy(out_buffer, buff, len);
+  transfer_out->length = len_out_buffer;
   transfer_out_pending = true;
   rc = libusb_submit_transfer(transfer_out);
   if (rc < 0) {
@@ -1305,6 +1389,7 @@ unsigned char USBSID_Class::USBSID_Read(uint8_t reg)
     }
     /* out buffer */
     memcpy(out_buffer, rw_buff, 2);
+    transfer_out->length = len_out_buffer;
     transfer_out_pending = true;
     rc = libusb_submit_transfer(transfer_out);
     if (rc < 0) {
@@ -1346,6 +1431,7 @@ unsigned char USBSID_Class::USBSID_Read(unsigned char *writebuff)
     /* out buffer */
     writebuff[0] = (READ << 6);
     memcpy(out_buffer, writebuff, 3);
+    transfer_out->length = len_out_buffer;
     transfer_out_pending = true;
     rc = libusb_submit_transfer(transfer_out);
     if (rc < 0) {
@@ -1387,6 +1473,7 @@ unsigned char USBSID_Class::USBSID_Read(unsigned char *writebuff, uint16_t cycle
     /* out buffer */
     writebuff[0] = (READ << 6);
     memcpy(out_buffer, writebuff, 3);
+    transfer_out->length = len_out_buffer;
     transfer_out_pending = true;
     rc = libusb_submit_transfer(transfer_out);
     if (rc < 0) {
@@ -2151,12 +2238,17 @@ void USBSID_Class::USBSID_OutTimingSubmit(const uint8_t *buf, int len)
   const int64_t now = us_now_ns();
   int writes = 0;
   int64_t cycles = 0;
-  const int type = buf[0] >> 6;
-  if (type == CYCLED_WRITE) {
-    for (int i = 1; i + 3 < len; i += 4) cycles += (int64_t)((buf[i + 2] << 8) | buf[i + 3]);
-    writes = (len - 1) / 4;
-  } else if (type == WRITE) {
-    writes = (len - 1) / 2;
+  for (int o = 0; o < len; o += LEN_OUT_BUFFER) {  /* one header per packet */
+    const uint8_t *p = buf + o;
+    const int type = p[0] >> 6;
+    const int n = p[0] & 0x3f;
+    if (type == CYCLED_WRITE) {
+      for (int i = 1; i + 3 <= n; i += 4) cycles += (int64_t)((p[i + 2] << 8) | p[i + 3]);
+      writes += n / 4;
+    } else if (type == WRITE) {
+      writes += n / 2;
+    }
+    t.chunks++;
   }
   if (t.packets == 0) t.t_first = now;
   t.gap_cur = (t.packets == 0) ? 0 : now - t.t_prev_complete;
@@ -2198,6 +2290,7 @@ void USBSID_Class::USBSID_OutTimingReport(void)
   fprintf(stderr, "[USBSID] OUT timing: packets %llu writes %llu wall %.3f s, %.0f packets/s %.0f writes/s\n",
     (unsigned long long)t.packets, (unsigned long long)t.writes, wall,
     wall > 0 ? t.packets / wall : 0.0, wall > 0 ? t.writes / wall : 0.0);
+  fprintf(stderr, "[USBSID] OUT timing: 64 byte packets %llu\n", (unsigned long long)t.chunks);
   fprintf(stderr, "[USBSID] OUT timing: max gap %.1f us, max lat %.1f us, clkrate %ld\n",
     t.max_gap / 1000.0, t.max_lat / 1000.0, us_clkrate);
   fprintf(stderr, "[USBSID] OUT timing: gap_us hist (bucket us:count)");
@@ -2231,16 +2324,30 @@ void USBSID_Class::USBSID_SendThreadBuffer(void)
    * thread_buffer and out_buffer are only touched by the driver thread */
   const int len = buffer_pos;
   buffer_pos = 1;
+  /* Append further full packets already waiting in the ring, never wait for them
+     Each carries its own header, bytes on the wire per packet stay the same */
+  const int full = (withcycles == 1) ? 61 : 63;
+  const uint8_t head = (uint8_t)(((withcycles == 1) ? CYCLED_WRITE : WRITE) << 6 | (full - 1));
+  int k = 1;
+  while (k < OUT_PACKETS && USBSID_RingDiff() >= (full - 1)) {
+    uint8_t *packet = thread_buffer + (k * LEN_OUT_BUFFER);
+    packet[0] = head;
+    for (int i = 1; i < full; i++) packet[i] = USBSID_RingGet();
+    k++;
+  }
+  const int bytes = k * LEN_OUT_BUFFER;
   pthread_mutex_unlock(&us_mutex);
   while (transfer_out_pending && run_thread == 1) {  /* Previous packet in flight */
     struct timeval tv = {0, 500};  // 0.5 ms
     libusb_handle_events_timeout_completed(ctx, &tv, NULL);
   }
   if (!transfer_out_pending && transfer_out != NULL) {  /* NULL after LIBUSB_StopTransfers() */
-    memset(out_buffer, 0, len_out_buffer);
+    memset(out_buffer, 0, bytes);
     memcpy(out_buffer, thread_buffer, len);
+    if (k > 1) memcpy(out_buffer + LEN_OUT_BUFFER, thread_buffer + LEN_OUT_BUFFER, bytes - LEN_OUT_BUFFER);
+    transfer_out->length = bytes;
 #ifdef USBSID_OUT_TIMING
-    if (out_timing.on || !out_timing.inited) USBSID_OutTimingSubmit(thread_buffer, len);
+    if (out_timing.on || !out_timing.inited) USBSID_OutTimingSubmit(out_buffer, bytes);
 #endif
     transfer_out_pending = true;
     const int err = libusb_submit_transfer(transfer_out);
@@ -2252,12 +2359,12 @@ void USBSID_Class::USBSID_SendThreadBuffer(void)
       struct timeval tv = {0, 100000};  // 100 ms
       libusb_handle_events_timeout_completed(ctx, &tv, NULL);
 #ifdef USE_VENDOR_ITF
-      tv = {0, 500};  // 0.5 ms
+      tv = {0, 0};  // drain pending events without blocking, libusb rounds below 1 ms up
       libusb_handle_events_timeout_completed(ctx, &tv, NULL);
 #endif
     }
   }
-  memset(thread_buffer, 0, 64);
+  memset(thread_buffer, 0, bytes);
   pthread_mutex_lock(&us_mutex);
   return;
 }
@@ -2599,13 +2706,14 @@ int USBSID_Class::LIBUSB_ReadIn(unsigned char *buff, size_t len, int *actual_len
  * room for one more 64 byte packet on every interface: the zero length
  * packet after an exact multiple of 64 bytes ends this transfer
  * (CDC: 128 byte request for a 64 byte reply)
- * Drains a late reply with LIBUSB_DrainIn() on timeout or error
+ * Drains a late reply with LIBUSB_DrainIn() on timeout or error when drain is set
  *
  * @param buff destination, receives at most want bytes
  * @param want number of bytes wanted
  * @param timeout_ms transfer timeout in milliseconds
+ * @param drain drop a late reply on timeout or error, false keeps it readable
  */
-int USBSID_Class::LIBUSB_ReadReply(unsigned char *buff, size_t want, int timeout_ms)
+int USBSID_Class::LIBUSB_ReadReply(unsigned char *buff, size_t want, int timeout_ms, bool drain)
 {
   if (devh == NULL || buff == NULL || want == 0) return -1;
   const size_t mps = 64;  /* Full speed bulk max packet size */
@@ -2631,7 +2739,7 @@ int USBSID_Class::LIBUSB_ReadReply(unsigned char *buff, size_t want, int timeout
   if (ret < 0) {
     USBERR(stderr, "[USBSID] Error reading reply of %d bytes: %d, %s: %s\n",
       (int)want, ret, libusb_error_name(ret), libusb_strerror((enum libusb_error)ret));
-    if (!device_lost) LIBUSB_DrainIn();  /* drop a late reply */
+    if (!device_lost && drain) LIBUSB_DrainIn();  /* drop a late reply */
     return -1;
   }
   if (got > (int)want) got = (int)want;
@@ -2701,10 +2809,10 @@ void USBSID_Class::LIBUSB_CheckLost(int error)
 void USBSID_Class::LIBUSB_InitOutBuffer(void)
 {
   USBDBG(stdout, "[USBSID] Init out buffers\n");
-  out_buffer = libusb_dev_mem_alloc(devh, len_out_buffer);
+  out_buffer = libusb_dev_mem_alloc(devh, OUT_PACKETS * LEN_OUT_BUFFER);
   if (out_buffer == NULL) {
     USBDBG(stdout, "[USBSID] libusb_dev_mem_alloc failed on out_buffer, allocating with malloc\n");
-    out_buffer = us_alloc(2 * len_out_buffer, (sizeof(uint8_t)) * len_out_buffer);
+    out_buffer = us_alloc(2 * len_out_buffer, (sizeof(uint8_t)) * OUT_PACKETS * LEN_OUT_BUFFER);
   } else {
     out_buffer_dma = true;
   }
@@ -2715,7 +2823,7 @@ void USBSID_Class::LIBUSB_InitOutBuffer(void)
   USBDBG(stdout, "[USBSID] libusb_fill_bulk_transfer transfer_out complete\n");
 
   if (thread_buffer == NULL) {
-    thread_buffer = us_alloc(2 * len_out_buffer, (sizeof(uint8_t)) * (len_out_buffer));
+    thread_buffer = us_alloc(2 * len_out_buffer, (sizeof(uint8_t)) * OUT_PACKETS * LEN_OUT_BUFFER);
   }
   if (write_buffer == NULL) {
     write_buffer = us_alloc(2 * len_out_buffer, (sizeof(uint8_t)) * (len_out_buffer));
@@ -2727,7 +2835,7 @@ void USBSID_Class::LIBUSB_FreeOutBuffer(void)
 {
   USBDBG(stdout, "[USBSID] Free out buffers\n");
   if (out_buffer_dma) {
-    rc = libusb_dev_mem_free(devh, out_buffer, len_out_buffer);
+    rc = libusb_dev_mem_free(devh, out_buffer, OUT_PACKETS * LEN_OUT_BUFFER);
     if (rc < 0) {
       USBERR(stderr, "[USBSID] Error, failed to free out_buffer DMA memory: %d, %s: %s\n",
         rc, libusb_error_name(rc), libusb_strerror((enum libusb_error)rc));
@@ -2970,7 +3078,7 @@ void LIBUSB_CALL USBSID_Class::usb_out(struct libusb_transfer *transfer)
 
   self->out_failures = 0;
 
-  if (transfer->actual_length != self->len_out_buffer) {
+  if (transfer->actual_length != transfer->length) {
     USBERR(stderr, "[USBSID] Sent data length %d is different from the defined buffer length: %d or actual length %d\n",
       transfer->length, self->len_out_buffer, transfer->actual_length);
   }

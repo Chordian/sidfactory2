@@ -37,8 +37,21 @@
  *                      US_FEATURES bit 6), define for all files that include
  *                      driver headers
  *   USE_VENDOR_ITF     Use vendor interface for CDC (always on for macOS)
+ *   USBSID_OUT_PACKETS 64 byte packets one threaded OUT transfer carries at most,
+ *                      default 8 on Android, 1 elsewhere. More than 1 raises
+ *                      throughput on hosts with slow transfer round trips, with a
+ *                      finite transfer timeout (macOS) long write delays can
+ *                      exceed it
  *   USBSID_DEBUG       Debug output
  */
+
+#ifndef USBSID_OUT_PACKETS
+  #ifdef __ANDROID__
+    #define USBSID_OUT_PACKETS 8
+  #else
+    #define USBSID_OUT_PACKETS 1
+  #endif
+#endif
 
 #ifdef __APPLE__
 #undef HAVE_ALIGNED_ALLOC
@@ -154,6 +167,7 @@ namespace USBSID_NS
     LEN_IN_XFER    = 128, /* reply packet plus room for the zero length packet that follows it */
 #endif
     LEN_OUT_BUFFER = 64,
+    OUT_PACKETS    = USBSID_OUT_PACKETS,  /* most packets per threaded OUT transfer */
   };
 
   /* Protocol constants: command bytes, config sub commands, config item ids,
@@ -379,7 +393,7 @@ namespace USBSID_NS
         int64_t audio_ns = 0, min_lead = INT64_MAX, lead_cur = 0, gap_cur = 0;
         int64_t cycles_cur = 0, max_gap = 0, max_lat = 0, decreases = 0;
         int writes_cur = 0;
-        uint64_t packets = 0, completed = 0, writes = 0;
+        uint64_t packets = 0, completed = 0, writes = 0, chunks = 0;
         uint64_t gap_hist[9] = {0}, lat_hist[9] = {0};
         struct Row { int64_t t_submit_ns, lat_ns, gap_ns; int64_t cycles, lead_ns; int writes; };
         std::vector<Row> rows;
@@ -454,7 +468,8 @@ namespace USBSID_NS
       int LIBUSB_DetachKernelDriver(void);
       int LIBUSB_ConfigureDevice(void);
       int LIBUSB_ReadIn(unsigned char *buff, size_t len, int *actual_length);
-      int LIBUSB_ReadReply(unsigned char *buff, size_t want, int timeout_ms);  /* Bounded reply read, bytes copied or -1 */
+      int LIBUSB_ReadReply(unsigned char *buff, size_t want, int timeout_ms,
+                           bool drain = true);  /* Bounded reply read, bytes copied or -1, drain drops a late reply on failure */
       void LIBUSB_DrainIn(void);
       void LIBUSB_CancelIn(void);
       void LIBUSB_CheckLost(int error);
@@ -547,6 +562,8 @@ namespace USBSID_NS
       int USBSID_GetSocketChipType(int socket, uint8_t socket_config[]);       /* Get the socket chip type configured */
       int USBSID_GetSocketSIDType1(int socket, uint8_t socket_config[]);       /* Get the socket SID 1 type configured */
       int USBSID_GetSocketSIDType2(int socket, uint8_t socket_config[]);       /* Get the socket SID 2 type configured (only works for clone chip types ofcourse) */
+      static const char* USBSID_ChipTypeName(int chip_type);                   /* Display name of a ChipType e.g. "TESID", "Unknown" if out of range */
+      static const char* USBSID_SIDTypeName(int sid_type);                     /* Display name of a SIDType e.g. "6581", "Unknown" if out of range */
       int USBSID_GetNumSIDs(void);                                             /* Get the total number of sids configured */
       int USBSID_GetFMOplSID(void);                                            /* Get the sid number (if configured) to address FMOpl */
       int USBSID_GetPCBVersion(void);                                          /* Get the PCB version integer (15 = v1.5), cached, 0 on failure */
@@ -577,6 +594,9 @@ namespace USBSID_NS
       void USBSID_SetPassive(bool on) { passive = on; }                        /* Call before USBSID_Init() to skip mute, bus clear and clock query on open */
       int USBSID_SendCommand(const unsigned char *buff, size_t len);           /* Send raw command bytes, returns bytes sent or -1 */
       int USBSID_ReadResponse(unsigned char *buff, size_t len);                /* Read up to len reply bytes, returns bytes read or -1 */
+      int USBSID_Xfer(const uint8_t *out, int out_len, uint8_t *in,           /* Drain stale IN, send out, read in_len reply bytes under cmd_mutex */
+                      int in_len, int timeout_ms);                           /* Bytes read, -2 send failed, -1 bad args, reply failed or timeout */
+      int USBSID_Recv(uint8_t *in, int in_len, int timeout_ms);              /* Read in_len reply bytes under cmd_mutex, late reply kept, bytes read or -1 */
       int USBSID_SendConfig(uint8_t sub, uint8_t a, uint8_t b,                 /* Send (COMMAND << 6 | CONFIG), sub, a..d as a 6 byte packet */
                             uint8_t c, uint8_t d);
       int USBSID_GetFeatures(void);                                            /* US_FEATURES bitmask, cached, -1 on failure */
@@ -616,7 +636,7 @@ namespace USBSID_NS
       unsigned char USBSID_Read(unsigned char *writebuff, uint16_t cycles);    /* Wait for n cycles and write buffer, return result */
 
       /* Asynchronous thread */
-      void USBSID_WriteRing(uint8_t reg, uint8_t val);                         /* Write register and value to ringbuffer, USBSID adds 10 delay cycles to each write */
+      void USBSID_WriteRing(uint8_t reg, uint8_t val);                         /* Write register and value to ringbuffer, USBSID adds 6 delay cycles to each write */
       void USBSID_WriteRingCycled(uint8_t reg, uint8_t val, uint16_t cycles);  /* Write register, value, and cycles to ringbuffer */
       void USBSID_WriteRingCycledN(const uint8_t *items, int count);           /* Write count x (reg, val, cycles hi, cycles lo) to ringbuffer, one lock and one wakeup */
 
