@@ -6,11 +6,11 @@ BUILD_NR=$(shell git show --no-patch --format='%cs').$(shell git rev-parse --sho
 BUILD_NR_TARGET=$(BUILD_NR).$(TARGET)
 
 # Sources
+REPO_ROOT=..
 PROJECT_ROOT=../SIDFactoryII
 SOURCE=$(PROJECT_ROOT)/source
 SRC_TMP=$(PROJECT_ROOT)/main.cpp $(shell find $(SOURCE) -name "*.cpp")
 SRC=$(patsubst %miniz_tester.cpp,,$(SRC_TMP))
-DOCS=../dist/documentation
 
 # Vendored libusb for the USBSID-Pico driver
 LIBUSB_ROOT=../libs/libusb
@@ -38,6 +38,15 @@ DMG_TITLE=$(APP_NAME)
 DMG_SIZE=25600
 ICONSET=$(ARTIFACTS_FOLDER)/$(APP_NAME).iconset
 ICONS=$(ARTIFACTS_FOLDER)/$(APP_NAME).icns
+
+# Documentation folder collected for the DMG. The PDF user manual is committed
+# to the repository (rebuilt locally with asciidoctor-pdf); builds only copy it.
+DOCS=$(ARTIFACTS_FOLDER)/documentation
+
+$(DOCS):
+	mkdir -p $(DOCS)
+	cp $(REPO_ROOT)/documentation/manual/user_manual.pdf $(DOCS)
+	cp $(REPO_ROOT)/documentation/user.default.ini $(DOCS)
 
 CC=clang++
 
@@ -147,13 +156,12 @@ $(DMG):
 	./make_dmg.sh
 
 # Collect the contents of the DMG
-$(DMG_CONTENTS): $(APP) $(EXE_SF2C) $(ARTIFACTS_FOLDER)/keys.html
+$(DMG_CONTENTS): $(APP) $(EXE_SF2C) $(DOCS)
 	rm -rf $(DMG_CONTENTS)
 	mkdir -p $(DMG_CONTENTS)/$(APP_NAME)
 	mv $(APP) $(DMG_CONTENTS)
 	cp -r $(DOCS)/ $(DMG_CONTENTS)/$(APP_NAME)/documentation
 	cp $(PROJECT_ROOT)/COPYING $(DMG_CONTENTS)
-	mv $(ARTIFACTS_FOLDER)/keys.html $(DMG_CONTENTS)/$(APP_NAME)/documentation
 	cp -r Install.txt $(DMG_CONTENTS)
 	cp -r $(PROJECT_ROOT)/music/ ${DMG_CONTENTS}/$(APP_NAME)/music
 	cp -r $(PROJECT_ROOT)/drivers ${DMG_CONTENTS}/$(APP_NAME)/drivers
@@ -179,10 +187,6 @@ $(ICONS): icon.svg $(ARTIFACTS_FOLDER)
 	cp $(ICONSET)/icon_512x512.png $(ICONSET)/icon_256x256@2x.png
 	iconutil -c icns -o $@ $(ICONSET)
 	rm -rf $(ICONSET)
-
-# Create html from markdown documentation
-$(ARTIFACTS_FOLDER)/%.html: %.md
-	pandoc $< -c github.css --toc --standalone --self-contained --metadata title="$(APP_NAME) Keys (macOS)" -o $@
 
 $(ARTIFACTS_FOLDER):
 	mkdir -p $@

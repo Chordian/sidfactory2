@@ -1,0 +1,77 @@
+== Introduction
+
+http://deepsid.chordian.net/?player=122&type=player&search=sidfactory_ii[SID
+Factory II] is a cross-platform music editor for editing SID music that
+can be played on a Commodore 64. The project was started by Thomas
+Egeskov Petersen (also known as Laxity) with the ambition of combining
+the emulation of MOS6510 code and SID sound with an editing environment
+that will provide close to full consistency between the work in progress
+and the final product.
+
+It is the modern successor to the
+http://deepsid.chordian.net/?player=45&type=player&search=sidfactory[native
+C64 editor] from 2006.
+
+The editor is currently in open BETA and has been compiled for Windows,
+macOS (Intel and ARM) and Linux under GNU General Public License v2. Binary
+release builds can be downloaded from http://blog.chordian.net/sf2/.
+
+Main programming is done by Thomas Egeskov Petersen, with assistance by
+Jens-Christian Huus, Michel de Bree and Thomas Jansson.
+
+As a cross-platform editor, SID Factory II joins the fierce competition
+of other cross-platform editors such as
+http://deepsid.chordian.net/?player=1&type=player&search=goattracker_v2.x[GoatTracker
+2] and
+http://deepsid.chordian.net/?player=4&type=player&search=cheesecutter_2.x[CheeseCutter].
+SID Factory II works in much the same manner as these editors by using
+https://www.libsdl.org/[SDL] and a text interface, hitting hotkeys for
+notes, and typing hexadecimal values for instruments, commands, and
+support tables.
+
+=== Noteworthy features
+
+If you are already quite familiar with the latest C64 editors, you may
+be wondering what is so special about SID Factory II. Here is what we
+consider unique about it.
+
+* It packs the sequences in real time as you edit them. This means that
+what you hear is pretty much what you get. Less nasty surprises when
+packing the tune in the end.
+* Because the sequences are packed in real time, they can be extremely
+long. The cap is currently 1024 rows, as long as the data in it can be
+packed below 256 bytes.
+* The song list on the left side gives a strong overview of the
+sequences, with spaced distances to align everything correctly. You can
+also edit descriptions and copy ranges of sequences.
+* The driver system is modular and there is already a wide selection of
+drivers available, some of which are designed to take up little memory
+while missing out on features.
+* You can have up to eight different bookmarks, all defined and managed
+in the small table in the bottom left corner of the window.
+* Multi-song support for making game tracks. You can loop songs and stop
+jingles. All songs share the same sequences and instruments.
+* The standard driver 11 (loaded as you start the editor) features both
+12-bit pulse and filter control as well as a separate arpeggio table for
+chords only.
+* The colors of the editor and the key definitions used can be modified
+in a configuration file to fit how you want the editor to look as well
+as the keys you are most comfortable with.
+* The editor can convert from MOD (Amiga), SNG (GoatTracker 2) and CT
+(CheeseCutter) when loading a tune as always
+* You can use hardware that supports the ASID protocol (e.g. TherapSID
+or USBSID-Pico). Press *F1* in the startup screen to select the MIDI
+device you wish to use.
+* You can play on real SIDs with a USBSID-Pico board connected over USB,
+without MIDI. Every SID write is sent with its exact cycle timing, and
+you can use more than one board at the same time.
+* Driver 11 also comes in versions for 2, 3 or 4 SID chips, with three
+tracks for every SID.
+* The reSID emulation can play in stereo, with the panning of the SID
+file format v5, and packed tunes can be saved as SID v5 files.
+
+Of course, the editor and its drivers also have all the modern features
+you would expect these days, such as table index hotkeys, muting
+channels, both instruments and commands at the same time, adjustable
+hard restart, pulse and filter programs, inserting the next unused
+sequence, and a whole lot more.

@@ -1,0 +1,34 @@
+== Frequently asked questions
+
+=== Can I ask you something specific about SID Factory II?
+
+Sure. If you are on Facebook, send us an invite to the Facebook group for
+SID Factory II. It's our number one place for discussing all things SID
+Factory II: https://www.facebook.com/groups/255114778886664/
+
+Not on Facebook? You can check out the "SID Factory II" page at the
+Chordian.net blog, which has the latest downloads and is also open to
+comments: http://blog.chordian.net/sf2/
+
+=== Why can't I start SID Factory II? It just displays an error message.
+
+If you're using an anti-virus program, check to see it's not blocking it.
+You may have to whitelist both the .exe and the .dll files for it to work.
+Especially Avast, F-Secure and Norton AntiVirus have been known to do this.
+
+=== SID Factory II crashes when I try to start it. Why is that?
+
+One thing you can try on your own is to replace the SDL2.dll with a
+"stable" version from the https://libsdl.org/ web site.
+
+Either way, we would appreciate it a lot if you please tell us about it.
+See the first entry above for information about how to contact us.
+
+=== Why is [feature X] not in SID Factory II yet?
+
+SID Factory II is still in BETA and some features are still missing.
+
+The following features are not supported yet:
+
+* Multispeed
+* Load/Save instruments

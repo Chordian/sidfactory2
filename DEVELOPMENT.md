@@ -50,9 +50,13 @@ Prerequisites:
 
 - Xcode command line tools: `xcode-select --install`
 - [Homebrew](https://brew.sh)
-- git, gnu-sed, librsvg (`rsvg-convert` for the icon) and pandoc (the keys document):
+- git, gnu-sed and librsvg (`rsvg-convert` for the icon):
 
-      brew install git gnu-sed librsvg pandoc
+      brew install git gnu-sed librsvg
+- [Ruby](https://www.ruby-lang.org/) with `asciidoctor-pdf` (only to rebuild the committed PDF
+  manual; builds copy it as is; macOS ships with Ruby):
+
+      sudo gem install --no-document asciidoctor-pdf
 
 SDL2 (`macos/App/Contents/Frameworks/SDL2.framework`) and libusb (`libs/libusb`) come with the
 repository. To build:
@@ -111,6 +115,11 @@ demo tune. For a distribution folder `artifacts/SIDFactoryII_LINUX_ALSA_<build>`
 stripped executable, music and documentation:
 
     make dist
+
+`make dist` copies the committed PDF user manual (`documentation/manual/user_manual.pdf`) into the
+distribution. To change the manual, edit `documentation/manual/` and rebuild the PDF locally with
+Ruby and the `asciidoctor-pdf` gem (`sudo gem install --no-document asciidoctor-pdf`), then commit
+it: `make docs` builds it into `documentation/manual/`.
 
 Options, passed on the `make` command line:
 
@@ -242,9 +251,8 @@ further work is necessary in the master branch, so:
 - Basic functionality is tested (with the latest master branch merged into it)
 - The changelog in `README.md` is updated
 - Config file changes are documented in `config.ini` and `user.default.ini`
-- Key mappings that have changed are documented in `notes.txt`
-- The user manual (Word document) is **not** updated, because it is a binary
-  file that can not be automatically merged.
+- The user manual sources in `documentation/manual` are updated, including key
+  mappings that have changed (`controls.adoc` and `shortcuts.adoc`)
 - Build files (Makefiles/Windows batch file) are updated when needed.
 
 ## Releases

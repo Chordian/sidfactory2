@@ -6,7 +6,7 @@ Building macOS distribution from command line (iTerm)
 
 - [Homebrew](https://brew.sh)
 - Xcode with command line tools
-- `brew install gnu-sed librsvg pandoc`
+- `brew install gnu-sed librsvg`
 
 ## Targets
 

@@ -1,0 +1,71 @@
+---
+# AsciiDoc PDF theme for the SID Factory II user manual.
+# Extends the built-in default theme; only overrides are listed.
+extends: default
+
+font:
+  catalog:
+    merge: true
+    Noto Sans:
+      normal: GEM_FONTS_DIR/notosans-regular-subset.ttf
+      bold: GEM_FONTS_DIR/notosans-bold-subset.ttf
+      italic: GEM_FONTS_DIR/notosans-italic-subset.ttf
+      bold_italic: GEM_FONTS_DIR/notosans-bold_italic-subset.ttf
+
+base:
+  font-family: Noto Sans
+  font-color: 000000
+  text-align: left
+
+title-page:
+  text-align: center
+  title:
+    top: 20%
+    font-size: 60
+    font-color: 003399
+    line-height: 1.1
+  subtitle:
+    font-size: 40
+    font-style: normal
+    font-color: 000000
+    margin-top: 4
+  authors:
+    margin-top: 150
+    font-size: 11
+    font-color: 7F7F7F
+    delimiter: "<br>"
+  revision:
+    margin-top: 24
+    font-size: 11
+    font-color: 7F7F7F
+
+heading:
+  font-color: 003399
+  font-style: normal
+
+quote:
+  font-size: $base-font-size
+  font-style: italic
+  font-color: 003399
+  border-width: [0.5, 0]
+  border-left-width: 0
+  border-color: 003399
+  padding: [10, 36, 10, 36]
+
+# Courier is built into PDF, so it needs no font file. No color of its own:
+# code gets the color of the text around it
+codespan:
+  font-family: Courier
+  font-size: 1.1em
+  font-color: ~
+
+code:
+  font-family: Courier
+
+# Bold text, see pdf-converter.rb
+role:
+  strong:
+    font-color: 003399
+
+link:
+  font-color: 0000EE

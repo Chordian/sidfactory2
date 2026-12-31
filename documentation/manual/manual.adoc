@@ -1,0 +1,48 @@
+// SID Factory II user manual — master document.
+//
+// Build the PDF with (output overwrites the distributed manual):
+//
+//   make docs   (from the repository root; requires asciidoctor-pdf)
+//
+// or directly:
+//
+//   asciidoctor-pdf --failure-level WARN \
+//     -r ./documentation/manual/pdf-converter.rb \
+//     -a pdf-theme=documentation/manual/theme.yml \
+//     -o documentation/manual/user_manual.pdf \
+//     documentation/manual/manual.adoc
+//
+= SID Factory II: User Manual
+:authors: Editor coded by Thomas Egeskov Petersen; \
+Mac version by Michel de Bree; \
+ASID implementation by Thomas Jansson; \
+USBSID-Pico support by LouD; \
+Manual written by Jens-Christian Huus
+:revdate: Last updated {localdate}
+:doctype: book
+:toc:
+:toclevels: 2
+:sectnums:
+:imagesdir: images
+:xrefstyle: short
+
+include::pages/introduction.adoc[]
+
+include::pages/basics.adoc[]
+
+include::pages/controls.adoc[]
+
+include::pages/shortcuts.adoc[]
+
+include::pages/drivers.adoc[]
+
+include::pages/converting.adoc[]
+
+include::pages/faq.adoc[]
+
+[appendix]
+== Afterword
+
+We hope you'll have a lot of fun composing. Enjoy! =)
+
+_- The SF2 Team_

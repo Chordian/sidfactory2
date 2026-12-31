@@ -1,0 +1,746 @@
+== The Basics
+
+Let us take you on a brief tour through the editor and show the areas.
+To make this easier, start out by loading a tune. Hit *F10*, enter the
+music folder, and open an SF2 file. (This is the file extension SID
+Factory II uses for its source tunes.)
+
+____
+*TIP:* When a confirmation dialog box pops up, you can also hit *y* or
+*n* to select.
+____
+
+SF2 files are actually PRG files in disguise. You can open e.g. the VICE
+emulator and drag-and-drop an SF2 file there. It even has a small
+interrupt driver. Just type `SYS4093` and your source tune should play,
+showing the rastertime it uses.
+
+=== Editor
+
+You should now have returned to the editor with data all over the place.
+SID veterans may immediately recognize the order list and sequence
+tracks in the middle as well as the tables in the right side.
+
+image:image1.png[Screenshot 1,width=624,height=401]
+
+In the left side, the song list provides an overview of the entire song.
+It shows the sequences numbers, and you can even copy and paste a range.
+You can also use it to go to and play from specific locations.
+
+Just below it, the bookmarks make it possible to add a marker that you
+can later go back to or even play from. You can have up to eight
+different bookmarks in a song.
+
+Each of the three channels has an order list with transposition and
+sequence number, and the latter is then displayed as the sequence next
+to it. The sequence edits instruments, commands and notes.
+
+The tables in the right side of the editor are tied to the driver
+version currently loaded. They may change their layout, sizes and
+meaning when another driver version is loaded. When starting SID Factory
+II, the default driver 11 is on the luxurious side with plenty of
+effects and commands available. If you hit the *F12* key now, the window
+expands with a hotkey overlay that also explains these tables.
+
+=== Options
+
+There are a few option flags in the right side of the status bar in the
+top of the editor. Some of these have hotkeys, but most of them can be
+left-clicked too.
+
+image:image2.png[Screenshot 2,width=624,height=60]
+
+You can choose between the 6581 or 8580 SID chip, sharp or flat notes
+(e.g. D#4 or Eb4 shown in the sequence) and you can toggle
+*Highlights* on or off. The latter turns notes and values green in the
+sequence whenever the instrument or command matches what is selected in
+their tables.
+
+____
+*TIP:* You can also use *F9* to toggle 6581/8580, and *Shift+F9* to
+toggle PAL/NTSC.
+____
+
+The _Output_ field shows where the music plays: reSID, ASID or USBSID.
+The _Pan_ field shows where every SID plays in the stereo output of
+reSID (see Stereo below).
+
+=== Tracks
+
+The core of the editor is the three blue tracks for the SID voices.
+Click on any one and you can use the *Enter* key to toggle between the
+order list entry and its contents. The entry has the format `XXYY`, where
+`XX` is transpose and `YY` the sequence number. `XX` is usually `A0` as the
+default. Type e.g. `94` for one octave lower, or `AC` for one octave higher.
+
+image:image3.png[Screenshot 3,width=594,height=160]
+
+SID Factory II uses the same contiguous sequence stacking system as
+JCH’s original native C64 editor did. CheeseCutter also uses this. It
+means that all the sequences in each voice can be at various lengths
+independently from the neighbor tracks. The sequences are simply stacked
+on top of each other, like a game of perfect Tetris.
+
+Only, the bottom sequences won’t magically disappear, of course.
+
+The first column to the left is the instrument number, and the second is
+the command. You can also toggle tie note on or off with
+*Shift+Enter*. A `+**+` in the instrument column indicates that the
+note is tied, which means that the effects of the note will not restart.
+This can be useful when using portamento.
+
+image:image4.png[Screenshot 4,width=566,height=160]
+
+Notes are entered in the right-most column by hitting one of the many
+standard letter and number keys on the keyboard. They match the keys on
+a piano like this:
+
+image:image5.png[Screenshot 5,width=243,height=137]
+
+You can replace with `---` (gate off) with *Space* or with
+`{plus}{plus}{plus}` (gate on) with *Shift+Space*. SID Factory II
+thus adheres to the same gate on/off system that JCH’s C64 editor did.
+This is different from how GoatTracker and CheeseCutter handles it. The
+SID chip uses an link:++https://en.wikipedia.org/wiki/Envelope_(music)++[ADSR
+envelope] to control the amplitude of each voice. If there are
+`{plus}{plus}{plus}` below the note, the amplitude is attacked, decayed
+and sustained. Changing to `---` later releases it.
+
+Using this gate system can sometimes be more work than the simpler gate
+off indicator used by most other modern C64 editors, but it does have
+its advantages. You have more control over continuous gating on and off
+during the lifetime of a note, and it’s visually logical.
+
+____
+*TIP:* You can “fill” upwards with *Ctrl+Shift+Up*, downwards
+with *Ctrl+Shift+Down*.
+____
+
+SID Factory II is normally silent as you type in notes. However, if you
+hold down *Shift* while typing the notes, you can hear the currently
+chosen instrument playing. This also temporarily stops all editing,
+making it suitable for quickly testing a melody or an instrument. If you
+want to be able to hear the instrument as you type in the notes, click
+the *Caps Lock* key first.
+
+Use *F3* to decrease the octave or *F4* to increase the octave of the
+note you are typing. It is also possible to transpose all of the notes
+in the entire sequence directly. To transpose it one semitone, use
+*Shift+F3* and *Shift+F4*; for one octave use *Ctrl+F3*
+and *Ctrl+F4* (*Shift+Cmd+F3* and
+*Shift+Cmd+F4* in macOS).
+
+Deleting and inserting in a sequence moves the notes up or down, but it
+does not change the length of the sequence. If you want to do that too,
+you need to hold down *Ctrl* as well.
+
+It’s also possible to mark and copy parts of a sequence. Simply hold
+down *Shift* and move up or down to start marking an area. You can even
+mark across boundaries, into another sequence. Hit *Ctrl+C* to copy
+the marked area, then move to another place (even in another track) and
+then hit *Ctrl+V* to overwrite the area. If you want to insert
+instead, hit *Ctrl+Shift+V*.
+
+____
+*TIP:* Hit *F5* to prepare a new sequence with many lines, or
+*Shift+F5* to insert lines.
+____
+
+Hit *Enter* again to return to the sequence number. You can also insert
+and delete here too, and you can hit *Ctrl+F* to insert the next
+unused sequence where old data is ignored. (If you want the next truly
+empty unused sequence, hit *Ctrl+Shift+F* instead.)
+
+To mute and unmute channels, use *Ctrl+1*, *Ctrl+2* or
+*Ctrl+3*. With a multi SID driver, use *Ctrl+4* to
+*Ctrl+9* and *Ctrl+Shift+1* to *Ctrl+Shift+3*
+for track 4 to 12.
+
+=== Song list
+
+While inserting and deleting sequence positions or inside the sequences
+themselves, you may have noticed that things changed in the gray box in
+the left side of the editor. This is the song list overview. It shows
+the same sequence numbers as in the tracks, only without the
+transpositions and contents. This condenses it down for a nice overview
+of the entire song.
+
+image:image6.png[Screenshot 6,width=557,height=160]
+
+You can click anywhere to browse a line up and down, home and end, or
+use page up/down. Clicking a line (or using *Enter*) will go to that
+spot in the song. Double-clicking (or using *Ctrl+Enter*) will go
+to that spot and play from there.
+
+It’s also possible to copy and paste several sequences in a row. Hold
+down *Shift* and move the cursor to mark several sequences, copy with
+*Ctrl+C*, then paste the range elsewhere with *Ctrl+V*. This
+will always insert the range thereby making the order list longer.
+
+____
+*NOTE:* Left click an empty spot next to sequence numbers to edit a
+description.
+____
+
+=== Bookmarks
+
+The small blue box towards the bottom left corner is the list of
+bookmarks.
+
+image:image7.png[Screenshot 7,width=292,height=82]
+
+You can define up to eight different bookmarks in a song. Each bookmark
+is selected from *Alt+1* to *Alt+8*. To set a bookmark, hit
+*Ctrl+M* anywhere in the song – even in the middle of sequences.
+The row number is added as the bookmark number. You can now return to
+that spot with *Ctrl+G*.
+
+But more importantly, you can now also _play_ from that spot with *F2*.
+
+=== Visualizers
+
+Below the box with bookmarks, in the bottom left corner, there’s a
+column of horizontal bars.
+
+image:image8.png[Screenshot 8,width=298,height=86]
+
+The top three bars with the same colors represent the pulse values. When
+the pulse registers of the SID chip are changed each frame, it produces
+pulsating and this is represented by these bars shrinking or growing as
+the music plays. Each of the three voices have their own individual
+pulse registers, and the width of each register is 12 bits, which is a
+range from 0 to 4095.
+
+However, the pulsating is not unique all the way.
+
+It sounds thinnest at 0 and becomes more pronounced as you approach
+halfway, i.e. 2048. Then, as the pulsating grows from 2049 to 4095, it
+diminishes again. It’s exactly as if you were going backwards from 2048
+to 0. In other words, 0 and 4095, 10 and 4085, 1000 and 3095 all sound
+the same. This is the reason the bars have a center line. It indicates
+this is where the pulse is most pronounced.
+
+The bottom (darker gray) bar shows the filtering of the SID chip. Its
+single register is 11 bits and goes from 0 to 2047. Unlike the pulse
+registers, it doesn’t repeat itself – all of the 2048 bits there are
+unique. Unfortunately, there is only one filter register for the entire
+SID chip, although you can at least control which voices you want to be
+affected by the filtering. In fact, this can be seen in the pulse bars.
+
+The pulse bars represent voice one to three from top to bottom, and the
+background color of these bars change whenever filtering is turned on
+for that voice. Note that the filtering is not directly tied to the
+pulsating, it’s just a visual detail to help you know what voices are
+currently being filtered.
+
+With a driver for more than one SID, there is a column of bars for every
+SID.
+
+In the image above, you can see that the gray color of the bottom filter
+bar is visible as the background color on voice one and two. This
+indicates that those voices are currently filtered while the third is
+not. How to control this depends on the player. In the default player,
+you can turn it on and off for voices either in the filter table or by
+setting flags in the instrument table.
+
+You can see where, when you press *F12* to open the help overlay.
+
+Observing the bars is not only useful when adjusting the pulse and
+filter programming of the player, it also makes it clear when the left
+or right boundary is crossed. If you’re composing for the older 6581 SID
+chip, crossing a boundary may produce an audible click. This is
+something you would want to avoid.
+
+=== Tables
+
+The tables of each driver available to SID Factory II are explained in the
+driver chapters of this manual. You can also just hit *F12* to open an
+overlay with this information.
+
+Actually navigating the tables is as simple as using the cursor keys,
+tab across the tracks and tables, or clicking a table to enter that
+position in it. You can also page up/down or use the mouse wheel to
+scroll it. *Numpad +* and *Numpad -* changes the current instrument
+(*Cmd+Up* and *Cmd+Down* in macOS), and *Ctrl+Numpad
++* and *Ctrl+Numpad -* the command (*Shift+Cmd+Up*
+and *Shift+Cmd+Down* in macOS).
+
+____
+*TIP:* First time you hit *End* (*Fn+Right* in macOS) it goes to
+the end of the used data.
+____
+
+You can edit the descriptions for individual commands and instruments.
+Simple hit *Enter* and edit it, then hit *Enter* again to accept, or
+*Esc* to undo your typing.
+
+Some table bytes may have one or more bits for controlling minor
+details. For example, the standard driver 11 has a byte with flags in an
+instrument row. Normally you would have to add the bit values together
+in your head, like e.g. `80` and `40` is `C0`, but you don’t have to do that
+in SID Factory II. It has a bit selector built in. Just hit
+*Shift+Enter* on that value, and you can set the bits with the
+*Space* key as you cursor up and down. Then hit *Enter* to accept, or
+*Esc* to cancel.
+
+You can use *Ctrl+Enter* to go to a table index pointer. This is
+used not only in instruments but also in commands. For example, the
+standard driver 11 has index pointers for pulse, filter and wave tables.
+Hit *Ctrl+Enter* on any of these to enter that spot in one of those
+tables. If a command also uses an index pointer to a table,
+*Ctrl+Enter* works there too.
+
+SID Factory II is normally silent in the tables. However, if you hold
+down *Shift* while typing notes, you can hear the currently chosen
+instrument playing. This also temporarily stops all table input, making
+it suitable for quickly testing a melody or an instrument. You can
+repeatedly play the latest shifted note in the tables by pressing
+*Space*. If you use *Ctrl+Space* you will also apply the current
+command effect.
+
+==== Commands
+
+This is the table that is referred to from the middle numeric column in
+the sequences. Because of this it is not possible to insert and delete
+in it.
+
+image:image9.png[Screenshot 9,width=624,height=257]
+
+If you hit *F12* to open an expanded overlay, you can see a list of the
+commands offered by the currently loaded driver. Look for the magenta
+color.
+
+==== Instruments
+
+The instruments are referred to from the left numeric column in the
+sequences – and just like with the commands, it is thus not possible to
+insert and delete in it.
+
+image:image10.png[Screenshot 10,width=624,height=259]
+
+The number of bytes and their purpose depends on the currently loaded
+driver, but typically at least the ADSR can be edited here. If there are
+support tables for e.g. waveforms, pulse or filter, there may also be
+index pointer bytes to rows in them. As mentioned before, you can jump
+to a row in one of these tables by placing the cursor on the index
+pointer value and then hit *Ctrl+Enter*.
+
+==== Wave
+
+If the driver offers a wave table, it usually sets the waveform in the
+left column, and the semitones add value in the right. For example,
+`11 0c` means use the triangle waveform and play it one octave higher than
+what the note in the sequence states. However, if you add `80` to the
+right value, it will be a static note chosen directly from the table of
+frequency values. This is great for e.g. drums.
+
+A left value of `7f` expects the right value to be an absolute pointer to
+a different row. For example, `7f 02` means that it should wrap back to
+the third row in the table.
+
+The above rules are common but might change when a different driver is
+loaded.
+
+==== Pulse
+
+If the driver offers a pulse table, it is used to define the range and
+speeds of which the pulse travels to produce the swooping effects of
+waveform `41` as well as a few combined waveforms. Hit *F12* to open an
+expanded overlay that explains the commands in this table. Look for the
+pink color.
+
+In some drivers, a simpler pulsating effect is defined in one or two
+bytes in the instrument.
+
+==== Filter
+
+If the driver offers a filter table, it is also used to define the range
+and speeds. Unlike pulse, the filter in the SID chip is a global effect
+that can then be applied to one or more channels using a bit mask. This
+bit mask consists of three bits, for values 1, 2 and 4.
+
+By combining these you can choose any combination of channels.
+
+For example, 1+2 = 3 adds the filter effect to the first two
+channels, 4 only to the third channel, while 1+2+4 = 7 to all
+three channels. Typically, this bitmask is one of several settings in
+this table along with the filter cutoff start value and the resonance,
+but it depends on how the driver is written. Hit *F12* to open an
+expanded overlay that explains the commands in the table. Look for the
+orange color.
+
+Note that some of the drivers available don’t even have any filter
+capabilities at all.
+
+==== Arp
+
+Some drivers have an arpeggio table that is separate from the wave
+table. This is primarily used to make arpeggio chords, typically
+referred to from the command table. The values are added as semitones to
+the note in the sequence. A value in the command may even set the speed
+of the arpeggio. Hit *F12* to open an expanded overlay that explains the
+table. Look for the green color.
+
+In the default driver that loads when SID Factory II starts (driver 11)
+the arpeggio only affects the values in the _wave table_ where semitone
+add values are set to `00`. Other add values ignore the arpeggio.
+
+==== Init
+
+If the init table is present in the current driver, it points to a tempo
+table row and sets the main volume with `00 0f` (the latter is the loudest
+volume possible in the SID chip). Multiple entries here are used for
+multi-songs. If you hit *F12* to open the overlay, you can find its
+details in the box outlined in white.
+
+==== HR
+
+Most drivers utilize something called _hard restart_. In fact, most
+modern players on the C64 have some version of this technique. So, what
+is this?
+
+The ADSR for each channel defines the _Attack_, _Decay_, _Sustain_ and
+_Release_ of a note. How it increases in volume and then decays to a
+steady level as long as the note is gated on, which corresponds to
+holding down a piano key. As soon as you gate off – release the piano
+key – the release fades out the note. The ASDR is typically defined in
+the instrument table and can also be changed with commands.
+
+While ADSR is one of the best features of the SID chip, it is not
+perfect. If you were to, say, play a sequence full of smaller note
+durations, each kept gated on until the next note, then played it
+repeatedly without enabling hard restart in the instrument, you would
+probably hear the ADSR kind of stumble here and there. Of course, this
+depends on what values you put into the ADSR registers, and some values
+may also alleviate it, but it’s easy to keep running into this problem.
+The renowned C64 composer Martin Galway called this “the school band
+effect” which is as apt a description as any.
+
+Hard restart was invented to defeat this ADSR bug.
+
+The hard restart prevention works by gating off and resetting the ADSR
+values a few frames before the next note triggers. How to design hard
+restart in a player varies a lot depending on the creator, but in SID
+Factory II, most drivers that use it triggers the effect exactly two
+frames before. Say you trigger a note and keep it gated on with
+`{plus}{plus}{plus}` rows for a few rows, adding up to a total of 15
+frames. The note is first triggered with the ADSR defined in the
+instrument. After 13 of its 15 frames have passed, the hard restart
+takes over. It gates off and applies a different set of ADSR. Depending
+on this new set of ADSR, it may cut off the remainder of the note,
+making it sound a tiny bit staccato. However, this also stabilizes the
+ADSR and makes sure the next note always triggers perfectly. No more
+stumbling.
+
+Defining this new ADSR is where the HR table comes in. In the default
+driver that loads when SID Factory II starts (driver 11) you can enable
+hard restart with a flag in the instrument and point to an ADSR value in
+the HR table. This is typically `0F 00` which brings the note down fast.
+There is usually no reason to change this, but as you become more
+proficient with composing, you may want to experiment. You can also
+leave it as is for most instruments and create a second ADSR set that
+you point to from another instrument. If you hit *F12* to open the
+overlay, you can find the details in the cyan box with flags.
+
+==== Tempo
+
+If the current driver supports a tempo table, this is where the pace of
+the song is defined. In the default driver that loads when SID Factory
+II starts (driver 11) the accompanying init table points to it.
+
+A value in the tempo table defines the number of frames one row (or the
+smallest possible note) in a sequence lasts. Frames is the fastest
+possible update of the driver and is typically 50 times a second on PAL
+and 60 times a second on NTSC.
+
+Smaller values mean a faster tune. Depending on whether the driver uses
+hard restart and how this is set up, there may be a minimum value that
+works well with the driver. Usually this is `02`, but if you are using a
+driver that doesn’t have hard restart (or uses a tight model of it) it
+may be smaller. The table won’t prevent you from trying small values,
+however, and sometimes they _may_ work in a chain.
+
+You may have a chain of tempo values until the wrap byte `7f` restarts it.
+Every time the driver exhausts a tempo value, it will count down on the
+next one. This makes it possible to make funky shuffle rhythms or e.g.
+2½ speeds. Sometimes it can also be handy to match the speed of a real
+song you’re covering.
+
+=== Multiple songs
+
+Press the *F7* key at any time to show a dialog box where you can manage
+multiple songs. You can select, rename, move, add, or delete songs. This
+is especially useful when making music for a game.
+
+image:image11.png[Screenshot 11,width=624,height=157]
+
+After having selected a song, the gray information box in the bottom
+right corner should show you what is currently being edited.
+
+Individual songs have their own bookmarks, and you can set a different
+speed and volume in the *Init* table. However, all songs do share the
+same sequences and table data.
+
+The end of a song can have a *loop* (the default) or an *end* marker.
+With the cursor on the *loop* marker, you can change it to *end* by
+hitting *Ctrl+L*. Hit it again to toggle back to *loop* with the
+loop point set to the beginning of the song. You can also just set a
+loop point somewhere earlier with *Ctrl+L* too.
+
+=== Changing drivers
+
+Starting from scratch with a different driver is as simple as hitting
+*F10*, browsing to the folder with drivers (you can go back to a parent
+folder with *Backspace*) and loading it.
+
+Loading a different driver will change the layout of tables on the right
+side of the window. Different drivers have different capabilities. Some
+have much fewer tables but make up for it by being tiny.
+
+The startup screen shows the name of the driver that is currently
+loaded.
+
+____
+*TIP:* To study the rastertime, drag-and-drop an SF2 file into VICE and
+type `SYS4093`.
+____
+
+The details of each driver, and what the values in each table mean, are
+listed in the driver chapters of this manual. You can also just hit *F12*
+to open an overlay.
+
+Currently, the following drivers are available for SID Factory II:
+
+* *Driver 11* – this is the standard driver loaded as the default. It is
+the luxury driver with the most features and table data.
+* *Driver 12* – this is an extremely simple driver that can only do the
+most basic effects.
+* *Driver 13* – this is a driver that emulates the sound of Rob
+Hubbard’s driver. If you load the demo song for it, you may recognize
+some of the instruments.
+* *Driver 14* – this is an experimental version of the standard driver
+that allows for a short duration of gate off, but also has a greater
+chance of instability.
+* *Driver 15* – this tiny driver (mark I) is a slightly expanded version
+of driver 12 with a few more effects, but it also uses more of the zero
+page area.
+* *Driver 16* – this tiny driver (mark II) is like driver 15 but with no
+commands at all.
+* *Driver 11 with 2, 3 or 4 SIDs* - driver 11.05 for multiple SID chips,
+with three tracks per SID (see Multi SID below).
+
+It is also possible to change the driver in an existing source tune. To
+do this, first load the driver with *F10*, then hit *Ctrl+F10* to
+import your source tune on top of it. This will probably only be useful
+for sub versions of the same major version driver. You could import a
+driver 11 tune into driver 12, but you would then have to overhaul the
+tables.
+
+=== Multi SID
+
+The drivers _sf2driver11_05_2sid.prg_,
+_sf2driver11_05_3sid.prg_ and _sf2driver11_05_4sid.prg_
+are driver 11.05 for 2, 3 or 4 SID chips. Every SID has three tracks of
+its own: tracks 1 to 3 play on the first SID, tracks 4 to 6 on the
+second, 7 to 9 on the third and 10 to 12 on the fourth. The SIDs are
+placed at `$D400`, `$D420`, `$D440` and `$D460`.
+
+Instruments, commands and all the other tables are shared by all SIDs.
+Every SID has its own filter, filter program and main volume.
+
+When you load a multi SID driver or tune, the window widens to make room
+for the extra tracks. It narrows again when you load a tune with fewer
+SIDs. Press *Ctrl+F12* to step through the window widths for 1, 2,
+3 and 4 SIDs; widths too narrow for the loaded driver are skipped. The
+window fades out and in like with *F12*. Changing the width stops
+playback and clears the undo history.
+
+Use *Ctrl+1* to *Ctrl+9* to mute and unmute track 1 to 9, and
+*Ctrl+Shift+1*, *Ctrl+Shift+2* and
+*Ctrl+Shift+3* for track 10 to 12.
+
+reSID emulates every SID and mixes them. USBSID-Pico plays every SID of
+the tune on its own SID chip, and ASID sends every SID to the MIDI
+device (see ASID and USBSID-Pico below).
+
+____
+*TIP:* The SIDs are added up. If a loud tune distorts, lower
+_Sound.Output.Gain_ in your _user.ini_ (0.5 for 2 SIDs and 0.25 for 4
+SIDs are always safe). With 3 or 4 SIDs on the 6581 model, a slow
+computer may need a larger _Sound.Buffer.Size_, for example 1024.
+
+*NOTE:* The flight recorder and the WAV recording only hold the first
+SID.
+____
+
+=== Stereo
+
+The reSID emulation can play every SID on the left, in the center or on
+the right. Every tune stores its own stereo panning, saved in the SF2
+file.
+
+For a multi SID tune, the panning uses the layouts and modes of the SID
+file format v5. The layout is Standard, L/C/R, Center first or Fully
+centered, the mode is Direct, Reverse, Group or Spread. A single SID
+tune plays in the center, on the left or on the right.
+
+*Ctrl+F9* cycles the layout (for a single SID tune: the position),
+*Ctrl+Shift+F9* cycles the mode. You can also left click the
+_Pan_ field in the status bar for the layout, or **Ctrl**+click it
+for the mode. The field shows where every SID plays.
+
+Tunes without a stored panning play their SIDs alternating left and
+right. Fully centered gives the mono mix. The output switches to stereo
+only while a SID plays on the left or the right.
+
+____
+*NOTE:* Older versions of SID Factory II can load tunes with a stored
+panning, they ignore it.
+____
+
+=== Changing the settings
+
+You can change various settings in an INI file. If you load the
+_config.ini_ file (located in the same directory where the executable
+file resides) you will find comments describing how to make persistent
+changes to be placed in a secondary _user.ini_ file. The documentation
+that comes with the distribution contains a template called
+_user.default.ini_. You can use this as a starting point by renaming it
+to _user.ini._ On macOS and linux, your _user.ini_ file should be placed
+in the folder _~/.config/sidfactory2/_
+
+The _user.default.ini_ file is the authoritative source for all
+available settings and their default values.
+
+INI files for the color schemes are location in the _color_schemes_
+sub directory and can be selected by specifying a numeric value for an
+entry in the _config.ini_ file. Again, refer to that file for more
+information about selecting a persistent color scheme.
+
+____
+*NOTE:* A proper dialog box for the settings will be added in a future
+version of SF2.
+____
+
+You are welcome to try defining a new color scheme too. The rules are
+quite simple – copy and rename one of the INI files in the
+_color_schemes_ sub directory, edit it, and change the hexadecimal
+RGB values there. You can create all new variable names and use them
+instead of values by prefixing them with a colon. Remember to also add
+new `ColorScheme.Name` and `.Filename` lines in _config.ini_ too.
+
+_If you manage to create a nice color scheme, consider sending it to us
+for future inclusion._
+
+*Note:* _Custom color schemes are not supported on macOS yet._
+
+=== Packing
+
+When you are finally done with your song, hit *F6* to open the list of
+utilities.
+
+image:image12.png[Screenshot 12,width=624,height=183]
+
+You can pack your song immediately using the dedicated menu item, but
+perhaps you should consider optimizing it first. This will remove unused
+instruments, commands and sequences while moving things closer together,
+taking up less memory.
+
+____
+*NOTE:* Currently, SID Factory II actually does *not* optimize the song
+when packing! The _Optimize_ entry in the utilities list does that as a
+separate step.
+____
+
+Although you can optimize if you are running out of both commands and
+instruments fast, we recommend waiting until packing the song, if you
+can. The reason for this is that the tidying of tables may change a lot
+of the instrument and command numbers you are used to for that song. The
+song should of course not break, but it can be a little confusing to
+learn that the bass drum on `15` is now `11` and the wave command on `1A` is
+now `14`.
+
+When selecting the packer option, you are first asked where you would
+like to place the tune in memory, and you can also change the zero page
+addresses used. Both the range and the size will then be reported.
+
+_And now comes the important part._
+
+If you type a filename without an extension, it will save to a PRG file
+as the default. But if you want to save it as a SID file, you have to
+specify the `.sid` extension too. Now SID Factory II asks for the title,
+author and copyright strings, and then saves a SID file.
+
+When you save a multi SID tune as a SID file, the dialog also asks for
+the file format and the stereo panning. PSID v3/v4 holds up to 3 SIDs,
+the SID file format v5 holds all 4 SIDs, the panning and the play time
+of every song. A 4 SID tune is always saved as SID v5. The panning you
+choose is stored in the tune and is also used by reSID.
+
+The play time of a song is found by playing it until every track starts
+over or the song stops. A song that does not end within 99:59 is saved
+without play times.
+
+=== ASID
+
+SID Factory II supports real hardware that can use the ASID protocol. To
+connect to a MIDI device, press the *F1* key while looking at the
+startup screen, i.e. the one where credits are shown. (Make sure you
+have not chosen the setting where the startup screen is skipped.)
+
+This will show a small dialog list for choosing the MIDI output device.
+
+While in the main editor itself, you can click the _Output_ field in the
+top bar (or press the *Alt+O* key) to toggle the output between
+reSID, ASID and USBSID.
+
+With a multi SID driver, ASID sends the second, third and fourth SID
+with the multi SID messages of the ASID protocol. The hardware needs to
+support these to play more than one SID.
+
+To learn more about ASID, please go to:
+https://github.com/thomasj/asid-protocol
+
+=== USBSID-Pico
+
+SID Factory II can play directly on a USBSID-Pico board over USB,
+without MIDI. Every SID write is sent with its exact cycle distance to
+the previous one, and the board replays that timing.
+
+Connect the board before starting SID Factory II. While in the main
+editor, click the _Output_ field in the top bar (or press *Alt+O*)
+to cycle between reSID, ASID and USBSID. Outputs that are not available
+are skipped. The board clock follows the PAL or NTSC setting of the
+tune.
+
+In the startup screen, press *F3* to choose the SID chips on the
+board(s) to play on. A single SID tune plays on every chosen SID, a
+multi SID tune plays every SID of the tune on its own SID chip. With
+more than one board connected, a dialog lets you choose the board(s) to
+use, and *F2* opens it again. In both dialogs, *Space* marks an entry
+and *Enter* confirms.
+
+In the main editor, press *Alt+Shift+O* to choose the SID
+chips again. This stops playback and lists every SID of every connected
+board, also a board connected after startup.
+
+If the board is disconnected while USBSID is the output, playback stops
+and the output changes to reSID. When the board is connected again, it
+is opened with the same SID chips and the output changes back to USBSID.
+
+To use the same boards and SIDs every time, set _Playback.USBSID.Boards_
+and _Playback.USBSID.SIDs_ in your _user.ini_. The serial numbers of the
+boards are written to the log at startup. Set _Playback.USBSID.AllSIDs_
+to 1 to play on every SID of the boards. _Playback.USBSID.LeadTime_ is
+the time in milliseconds the board plays behind the editor (30 by
+default).
+
+____
+*NOTE:* On Windows, the "USBSID-Pico Data" interface of the board needs
+the WinUSB driver, which you can install with Zadig. On Linux, your user
+needs access to the USB device; the USBSID-Pico documentation has a udev
+rule for this.
+____
+
+To learn more about USBSID-Pico, please go to:
+https://github.com/LouDnl/USBSID-Pico

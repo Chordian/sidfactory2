@@ -1,0 +1,252 @@
+== Controls
+
+SID Factory II generally respects the logical use of keys such as *Tab*
+and *Shift+Tab* for next and previous input focus, *Home* and *End*
+(*Fn+Left* and *Fn+Right* in macOS) for start or end of input
+focus, etc.
+
+You can also undo and redo virtually anything with *Ctrl+Z* and
+*Ctrl+Y* (or *Ctrl+X*) keys.
+
+You can toggle an expanded version of the editor with a surrounding
+overlay using *F12*. This shows all the most important keys along with
+detailed information about the table values for the current driver.
+
+Press *Ctrl+F12* to step the window width through the widths for 1,
+2, 3 and 4 SIDs.
+
+Press *Alt+Enter* to toggle fullscreen mode.
+
+=== Startup
+
+This is where you can see the credits. (This can be set to be
+automatically skipped in the settings, but if you do, you won’t be able
+to select a MIDI output device.)
+
+* *F1* selects the MIDI output device for the ASID protocol (this
+requires external hardware).
+* *F2* selects the USBSID-Pico board(s) to use, if more than one board
+is connected.
+* *F3* selects the SID chips on the USBSID-Pico board(s) to play on.
+* *F10* loads an SF2 file or a different driver.
+* *Space* enters the main editor.
+
+=== Files
+
+* *F10* loads an SF2 file or a different driver.
+* *F10* to convert from another format (MOD, SNG from GoatTracker 2, or
+CT from CheeseCutter).
+* *F10*, then load a specific driver, then hit *Ctrl+F10* and load
+an SF2 file to add that driver to it.
+* *F11* saves your song as a specific SF2 file.
+* *Ctrl+S* quick saves your song to the latest loaded or saved SF2
+file.
+* *F6* then select *Pack* to save as a PRG file.
+* *F6* then select *Pack* and add extension `.sid` to save as a SID file.
+
+While in any file dialog:
+
+* *Tab* to toggle between browser or filename.
+* Hit *A* to *Z* to jump to the files starting with this letter.
+Repeating also works.
+* *Delete* to remove a file in a folder.
+* *Backspace* for browsing to a parent folder.
+* *Enter* to select a file.
+
+=== Playing
+
+SID Factory II does not have a separate function key for stopping, they
+all work as toggle keys. This cut down on function keys for other
+purposes. However, *Esc* will also stop a tune.
+
+* *F1* plays from the start of the entire song.
+* *F2* plays from the currently selected bookmark (see below about
+these).
+* *Shift+F2* plays from the top of the sequence you are currently
+editing.
+* *Ctrl+F2* (*Cmd+F2* in macOS) plays from the current cursor
+position.
+* *Ctrl+P* toggles follow-play on and off.
+* Hold the key below *Esc* (*Minus* in macOS) for fast forward. Include
+*Shift* to go even faster.
+
+=== Tracks
+
+These are the general keys that work when you are editing an order list
+or a sequence.
+
+* *Enter* toggles between editing the order list or the sequence itself.
+* *Tab* and *Shift+Tab* for next or previous track (order list or
+sequence).
+* *Home* or *End* (*Fn+Left* or *Fn+Right* in macOS) for the
+absolute start or end of the entire song.
+* *Ctrl+1*, *Ctrl+2* or *Ctrl+3* turns voice tracks on or
+off.
+* *Ctrl+4* to *Ctrl+9* and *Ctrl+Shift+1* to
+*Ctrl+Shift+3* turn track 4 to 12 on or off (multi SID
+drivers).
+* *Shift+Up/Down* in a sequence to mark an area, then *Ctrl+C*
+to copy the contents.
+* *Ctrl+V* to paste a previously marked area in a sequence,
+overwriting an area of the same size.
+* *Ctrl+Shift+V* to paste a previously marked area, inserting
+it to make the sequence longer.
+* *Ctrl+L* sets the song loop position (the order list values then
+turn green). It also toggles between *loop* and *end* marker when the
+cursor is at the end of a song.
+* *Shift+F3* and *Shift+F4* to decrease and increase the
+sequence itself by one semitone.
+* *Ctrl+F3* and *Ctrl+F4* (*Shift+Cmd+F3* and
+*Shift+Cmd+F4* in macOS) to decrease and increase the sequence
+itself by one octave.
+* *Alt+Up* and *Alt+Down* to decrease and increase the white
+intervals.
+* *Alt+Shift+Up* and *Alt+Shift+Down* to “roll” the
+white intervals up or down.
+
+=== Order list
+
+This is where you _edit_ the transpose value and the sequence number
+itself in a blue track voice.
+
+As soon as you start typing hexadecimal digits, the `XXYY` word turns
+white and you must press *Enter* to accept or *Esc* to cancel (cursor up
+or down is prohibited until this is done).
+
+* *Insert* and *Delete* (*Shift+Backspace* and *Backspace* in
+macOS) to insert and delete order list entries. *Backspace* also works
+in Windows for deleting the previous entry.
+* *Ctrl+C* and *Ctrl+V* will copy and paste the entire
+sequence.
+* *Ctrl+F* to insert the next unused sequence (whether it _has_
+data in it is ignored).
+* *Ctrl+Shift+F* to insert the next unused _empty_ sequence.
+* *Ctrl+D* to duplicate and replace the currently edited sequence.
+* *Ctrl+Shift+D* to duplicate and append a sequence after the
+currently edited one.
+
+=== Sequences
+
+Notes are entered in the right-most column by hitting one of the many
+standard letters and number keys on the keyboard. They match the keys on
+a piano like this:
+
+image:image5.png[Screenshot 5,width=243,height=137]
+
+If you hold down *Shift* while doing so, editing is temporarily paused
+and you can play with the current instrument. To both edit _and_ play
+it, toggle the *Caps Lock* key on.
+
+* *Ctrl+Left* and *Ctrl+Right* (*Cmd+Left* and
+*Cmd+Right* in macOS) move between the three columns in the
+sequence.
+* *Insert* and *Delete* (*Shift+Backspace* and *Backspace* in
+macOS) to insert and delete without altering the size of the sequence.
+*Backspace* also works in Windows for deleting the previous row without
+altering the size of the sequence.
+* *Ctrl+Insert* and *Ctrl+Delete*
+(*Ctrl+Shift+Backspace* and *Ctrl+Backspace* in macOS) to
+insert and delete while also altering the size of the sequence.
+*Ctrl+Backspace* also works in Windows for deleting the previous
+row while also altering the size of the sequence.
+* *Space* to erase an instrument or command value, or for a `---` (gate
+off) event.
+* *Shift+Space* for a `{plus}{plus}{plus}` (gate on) event.
+* *Shift+Enter* toggles a `+**+` (tie note) on and off.
+* *Ctrl+Space* erases an entire row (i.e. the instrument, command
+and note).
+* *Ctrl+I* adds the value for the current instrument (hit it again
+to remove it).
+* *Ctrl+O* adds the value for the current command (hit it again to
+remove it).
+* *F3* and *F4* to decrease and increase the octave for notes being
+typed in.
+* *F5* resizes a sequence to a specific number of rows (preserves data
+unless truncated).
+* *Shift+F5* inserts a specific number of rows at the exact cursor
+position.
+* *Ctrl+B* splits a sequence. The existing upper part is resized
+while the lower part is new.
+
+=== Tables
+
+* *Alt+Letter* to jump to or from that table. Use the
+highlighted letter in the table name.
+* *Tab* or *Shift+Tab* for next or previous table.
+* *Home* (*Fn+Left* in macOS) for the absolute top of the table.
+* *End* (*Fn+Right* in macOS) for the end of _actual data_ in the
+table. Hit it again for jumping to the absolute bottom of the table.
+* *Enter* in commands or instruments to edit a description. Hit *Enter*
+to accept or *Esc* to undo.
+* *Shift+Enter* on a value to edit bits. Use up/down, *Space* to
+toggle bits, then *Enter* or *Esc*.
+* *Ctrl+Enter* on a table index pointer value jumps to that spot in
+the relevant table.
+* *Insert* and *Delete* (*Shift+Backspace* and *Backspace* in
+macOS) to insert and delete rows (except in commands and instruments
+because of being referred to from sequences).
+* *Space* plays the last instrument you played while holding down
+*Shift* and hitting letter keys.
+* *Ctrl+Space* works as *Space* but also applies the effect of the
+current command.
+* *Numpad +/-* (*Cmd+Up* / *Cmd+Down* in macOS) browses the current
+instrument up or down.
+* *Ctrl+Numpad +/-* (*Shift+Cmd+Up* / *Shift+Cmd+Down* in macOS) browses
+the current command up or down.
+* *Ctrl+U* to toggle between lower- and upper-case hex values in
+all tables.
+
+=== Options
+
+You can left click most options in the status bar, except PAL/NTSC. Use
+left- and right-click on the octave field to increase and decrease it
+(or use *F3* and *F4* directly).
+
+* *F9* toggles between the 6581 or 8580 SID chip models.
+* *Shift+F9* toggles between PAL and NTSC.
+* *Shift+F7* reloads the settings
+* *Ctrl+F7* selects the next color scheme
+* *Alt+O* toggles the output between reSID, ASID and USBSID-Pico
+(only the ones that are available).
+* *Ctrl+F9* cycles the stereo panning layout (single SID: the
+position).
+* *Ctrl+Shift+F9* cycles the stereo panning mode of a multi
+SID tune.
+* *Ctrl+F12* steps the window width through the widths for 1, 2, 3
+and 4 SIDs.
+* *Alt+Shift+O* chooses the SID chips on the USBSID-Pico
+board(s) to play on.
+* *F6* opens the utilities menu.
+* *F7* opens the songs menu.
+
+=== Song list
+
+This is the gray box located in the left side of the SID Factory II.
+
+* *Enter* (or left click) a row jumps to that spot in the song. If you
+cursor to an empty description spot, it will start editing the text for
+it (you can also use left click for this).
+* *Ctrl+Enter* (or double-click) a row jumps to that spot in the
+song and plays from it.
+* *Home* (*Fn+Left* in macOS) for jumping to the top without
+scrolling the list. Hit it again for jumping to the absolute top.
+* *End* (*Fn+Right* in macOS) for jumping to the bottom without
+scrolling the list. Hit it again for jumping to the absolute bottom.
+* *Shift+Up/Down* in mark a range of sequences, then *Ctrl+C*
+to copy the range.
+* *Ctrl+V* to insert a previously marked range thereby making the
+order list longer.
+
+=== Bookmarks
+
+* *Alt+1* to *Alt+8* selects one of the eight bookmark slots.
+* *Ctrl+M* stores the current track position in the current
+bookmark slot.
+* *Ctrl+G* goes to the position indicated by the current bookmark
+slot.
+* *F2* plays from the position indicated by the current bookmark slot.
+* *Enter* (or left click) a row jumps to that spot in the song.
+* *Ctrl+Enter* (or double-click) a row jumps to that spot in the
+song and plays from it.
+* *Home* or *End* (*Fn+Left* or *Fn+Right* in macOS) for the
+start or end of the list.

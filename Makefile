@@ -19,6 +19,10 @@
 # Make a complete distribution:
 #   make dist
 #
+#
+# The PDF user manual (documentation/manual/user_manual.pdf) is committed to
+# the repository and rebuilt locally with asciidoctor-pdf; builds only copy it.
+#
 # Clean build artifacts:
 #   make clean
 #
@@ -48,8 +52,8 @@ CC_FLAGS=$(shell sdl2-config --cflags) -I$(SOURCE) -D_SF2_$(PLATFORM) -D_BUILD_N
 LINKER_FLAGS=$(shell sdl2-config --libs) -lstdc++ -flto
 
 # USBSID-Pico driver
-# Goals clean and ubuntu (build in a container) need no host libraries
-ifneq ($(filter-out clean ubuntu,$(or $(MAKECMDGOALS),all)),)
+# Goals clean, docs and ubuntu (build in a container) need no host libraries
+ifneq ($(filter-out clean docs ubuntu,$(or $(MAKECMDGOALS),all)),)
   ifneq ($(shell pkg-config --exists libusb-1.0 && echo found),found)
     $(error libusb-1.0 and pkg-config are required for USBSID-Pico output, see DEVELOPMENT.md)
   endif
@@ -126,18 +130,29 @@ $(ARTIFACTS_FOLDER)/config/config.ini: $(ARTIFACTS_FOLDER)/config ${PROJECT_ROOT
 $(ARTIFACTS_FOLDER)/config:
 	mkdir -p $@
 
+# Rebuild the committed PDF user manual from the AsciiDoc sources (local effort,
+# requires asciidoctor-pdf). Distribution builds only copy the committed PDF.
+.PHONY: docs
+docs:
+	asciidoctor-pdf --failure-level WARN \
+		-r ./documentation/manual/pdf-converter.rb \
+		-a pdf-theme=documentation/manual/theme.yml \
+		-o documentation/manual/user_manual.pdf \
+		documentation/manual/manual.adoc
+
 # Create a distribution folder with executables and resources
 .PHONY: dist
 dist: $(EXE) $(DIST_FOLDER)
 	strip $(EXE)
 	mv $(EXE) $(DIST_FOLDER)
-	mkdir -p ${DIST_FOLDER}/config
+	mkdir -p ${DIST_FOLDER}/config ${DIST_FOLDER}/documentation
 	mv $(ARTIFACTS_FOLDER)/drivers $(DIST_FOLDER)
 	mv $(ARTIFACTS_FOLDER)/overlay $(DIST_FOLDER)
 	mv $(ARTIFACTS_FOLDER)/color_schemes $(DIST_FOLDER)
 	mv $(ARTIFACTS_FOLDER)/config $(DIST_FOLDER)
 	cp -r $(PROJECT_ROOT)/music $(DIST_FOLDER)
-	cp -r dist/documentation $(DIST_FOLDER)
+	cp documentation/manual/user_manual.pdf $(DIST_FOLDER)/documentation
+	cp documentation/user.default.ini $(DIST_FOLDER)/documentation
 	cp $(PROJECT_ROOT)/COPYING $(DIST_FOLDER)
 
 $(ARTIFACTS_FOLDER):

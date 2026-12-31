@@ -1,0 +1,69 @@
+== Converting songs
+
+SID Factory II also has the ability to convert from song formats made in
+other popular editors. Just hit *F10* as usual and load MOD (4-voice music
+from Amiga), SNG (GoatTracker 2) or CT (CheeseCutter) to convert it to the
+latest sub version of driver 11.
+
+Since the cat is out of the bag, we might as well also tell you that you can
+load source tunes from JCH's old NewPlayer 20.G4. It will be converted into
+a special driver that works almost exactly like it.
+
+____
+*TIP:* You can download a ZIP file with a ton of NP20 source tunes at our
+web site.
+____
+
+A console will tell you about the conversion process. It's not guaranteed
+that the conversion process will succeed. Some of the editors mentioned
+above have room for more instruments than SID Factory II does, and it's also
+possible that the conversion into additional commands might overflow. If
+this happens you will have to simplify the tune in the original editor.
+
+== MOD conversions
+
+* When converting from 4 to 3 channels, a dialog box asks you to select
+which of the four channels to leave out.
+* It converts arpeggio, slides, portamento (to tienote), vibrato, volume (as
+note-focus ADSR commands), and break/jump cuts the sequences short.
+* Tempo changes are not currently supported, but the first tempo command set
+will be used to define the general speed in the tempo table.
+* All instruments will point to a simple triangle waveform so you can hear
+something immediately after loading.
+* The top command #00 is used to halt a slide in its tracks, and command #01
+is used to break many effects (not just portamento).
+* Slide and vibrato speeds will differ greatly depending on the samples they
+were originally designed for. You will almost definitely have to adjust.
+* Many oldskool MOD composers loved adding feeling to vibrato by chaining a
+few commands with increased amplitude. This doesn't work all that well in
+SID Factory II and will probably benefit a lot from being simplified.
+* Another thing that will probably help a lot right after loading is to bump
+the order list transpositions of some sequences an octave or two up or down.
+Basslines often need to go down and chords up a notch.
+
+== SNG (GoatTracker 2) conversions
+
+* It's easy to overwhelm the converter making it give up. GoatTracker 2
+still allows for more instruments and patterns than SID Factory II does. If
+you really want to import a big one, edit it first in GoatTracker 2 and cut
+down some stuff.
+* Delay and pattern commands in the wave table are not supported. Neither
+are multiple sub tunes, instrument vibrato, pulse index command, the funk
+and normal tempo change commands (the first tempo command is set in the SID
+Factory II tempo table) and a few more. The converter will tell you about
+it.
+
+== CT (CheeseCutter) conversions
+
+* If the CT source file you are converting from has multiple sub tunes, only
+one of them will be converted. It will be the one you had in focus when you
+saved in CheeseCutter. This way you can choose which one to convert.
+* The A, D, S and R sequence commands are not converted. If you still want
+it on the selected notes, you have to add ADSR commands in SID Factory II
+yourself.
+* The arpeggio speed nibble in the instrument is brought over to the chords
+in SID Factory II to match the right speed, but unfortunately this is not
+possible to match for standard wave tables too. These will always run at
+full speed.
+* Delay commands are expanded too, but you may want to check the loop index
+marker after expanded wave table clusters to see if they are correct.
