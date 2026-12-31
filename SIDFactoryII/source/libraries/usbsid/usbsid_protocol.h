@@ -65,9 +65,8 @@
 #ifndef _USBSID_PROTOCOL_DEFS_
 #define _USBSID_PROTOCOL_DEFS_
 
-/* US_FEATURES reply bits */
+/* US_FEATURES reply bits, bit 1 (0x02) is unused */
 #define USBSID_FEATURE_RP2350            0x01  /* Pico2 (RP2350), unset on Pico1 (RP2040) */
-#define USBSID_FEATURE_CLONE             0x02  /* Clone chip commands CLONE_SET_SIDTYPE, CLONE_SYNC, CLONE_CAPS */
 #define USBSID_FEATURE_RGBVU             0x04  /* RGB LED onboard */
 #define USBSID_FEATURE_PIOUART           0x08  /* PIO UART */
 #define USBSID_FEATURE_NET               0x10  /* WiFi/Bluetooth or USB net, WIFI_READ_IP reports live state */
@@ -110,6 +109,7 @@
 #define USBSID_UPLOAD_FILE_STDIN         0x00  /* Driver only, firmware handles it like UPLOAD_FILE_SID */
 #define USBSID_UPLOAD_FILE_SID           0x01  /* Driver only, firmware defaults to PSID/RSID file */
 #define USBSID_UPLOAD_FILE_PRG           0x02  /* C64 PRG/P00 file */
+#define USBSID_UPLOAD_FLAG_APP           0x80  /* OR with FILE_PRG: C64 application with Datel MIDI */
 
 /* SID stream vendor interface, present if US_FEATURES reports USBSID_FEATURE_SIDSTREAM */
 #define USBSID_STREAM_ITF_NUM               7  /* Vendor interface number */
@@ -127,6 +127,9 @@
 
 /* Firmware version integer from which batch READ exists, no feature bit */
 #define USBSID_FW_VERSION_BATCH_READ       81
+
+/* Firmware version integer from which the clone chip commands exist, no feature bit */
+#define USBSID_FW_VERSION_CLONE            91
 
 #endif /* _USBSID_PROTOCOL_DEFS_ */
 
@@ -227,7 +230,8 @@ enum ConfigSubCommands
   /* MIDI */
   LOAD_MIDI_STATE     = 0x60,  /* Load the MIDI config (channels, patches, arp tables, CC map) from flash into memory */
   SAVE_MIDI_STATE     = 0x61,  /* Save the MIDI config from memory to flash */
-  RESET_MIDI_STATE    = 0x63,  /* Reset the MIDI config to defaults and erase its flash slots */
+  RESET_MIDI_STATE    = 0x62,  /* Reset the MIDI config to defaults and erase its flash slots */
+  SET_MIDI_UART       = 0x63,  /* Byte 2 = 0/1, byte 3 = GPIO, MIDI UART in, RP2350A only (auto save and reboot on change) */
   LOAD_MIDI_CC        = 0x64,  /* Load the MIDI CC table from flash into memory */
   SAVE_MIDI_CC        = 0x65,  /* Save the MIDI CC table from memory to flash */
   RESET_MIDI_CC       = 0x66,  /* Reset the MIDI CC table to defaults and erase its flash slots */
@@ -267,6 +271,7 @@ enum ConfigSubCommands
   SYNC_PIOS           = 0x87,  /* Sync PIO clocks */
   TOGGLE_AUDIO        = 0x88,  /* Toggle mono <-> stereo (v1.3+ boards only) */
   SET_AUDIO           = 0x89,  /* Set mono <-> stereo (v1.3+ boards only) */
+  SET_INBAND          = 0x8A,  /* Byte 2 = 0/1, in-band config mode, byte 3 = 1 saves config */
   LOCK_AUDIO          = 0x90,  /* Locks the audio switch into it's current state (v1.3+ boards only) */
   GET_AUDIO           = 0x91,  /* Get current audio switch setting */
 
@@ -347,6 +352,7 @@ typedef enum ChipType
   CHIP_PDSID,     /* Public Domain SID */
   CHIP_BACKSID,   /* BackSID */
   CHIP_SIDEMU,    /* SIDEmu */
+  CHIP_TESID,     /* TESID */
   CHIP_COUNT,     /* Number of chiptypes */
 } ChipType;
 
@@ -468,8 +474,9 @@ enum SetConfigTypes
   BOARD_SDETECT   = 15, /* (PCB v1.5+) Automatic socket change detection */
   BOARD_PADETECT  = 16, /* (PCB v1.5+) Preset automatic detection */
   BOARD_RXRING    = 17, /* USB RX ringbuffer 0/1, applied after save and reboot */
-  /* 18 reserved for BOARD_MIDIUART */
+  BOARD_MIDIUART  = 18, /* RP2350A MIDI UART in, byte 3 = 0/1, byte 4 = GPIO, applied after save and reboot */
   BOARD_EMUAPP    = 19, /* ONBOARD_EMULATOR: C64 MIDI app the emulator starts, 0 Cynthcart, 1 SID SYNTH */
+  BOARD_INBAND    = 20, /* In-band config mode 0/1 */
 };
 
 
@@ -484,12 +491,12 @@ enum NetModes
 
 /**
  * @brief US_FEATURES reply bits, values from USBSID_FEATURE_*
+ * Bit 1 (0x02) is unused
  *
  */
 enum USFeatures
 {
   US_FEATURE_RP2350    = USBSID_FEATURE_RP2350,
-  US_FEATURE_CLONE     = USBSID_FEATURE_CLONE,
   US_FEATURE_RGBVU     = USBSID_FEATURE_RGBVU,
   US_FEATURE_PIOUART   = USBSID_FEATURE_PIOUART,
   US_FEATURE_NET       = USBSID_FEATURE_NET,
@@ -554,7 +561,9 @@ enum ReadConfigOffsets
   CFG_IDX_RGB_BREATHE     = 41,  /* RGB LED idle breathe */
   CFG_IDX_RGB_BRIGHTNESS  = 42,  /* RGB LED brightness */
   CFG_IDX_RGB_SIDTOUSE    = 43,  /* RGB LED SID to use */
+  CFG_IDX_INBAND          = 48,  /* In-band config mode 0/1 */
   CFG_IDX_EMULATOR_APP    = 49,  /* ONBOARD_EMULATOR: C64 MIDI app, 0 Cynthcart, 1 SID SYNTH */
+  CFG_IDX_MIDI_UART       = 50,  /* MIDI UART in, bit 7 enabled, bits 0-6 GPIO, 0 = unavailable */
   CFG_IDX_CDC_ENABLED     = 51,  /* CDC enabled */
   CFG_IDX_WEBUSB_ENABLED  = 52,  /* WebUSB enabled */
   CFG_IDX_ASID_ENABLED    = 53,  /* ASID enabled */
