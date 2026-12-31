@@ -42,7 +42,7 @@ an SF2 file to add that driver to it.
 * *Ctrl+S* quick saves your song to the latest loaded or saved SF2
 file.
 * *F6* then select *Pack* to save as a PRG file.
-* *F6* then select *Pack* and add extension .sid to save as a SID file.
+* *F6* then select *Pack* and add extension `.sid` to save as a SID file.
 
 While in any file dialog:
 
@@ -109,7 +109,7 @@ white intervals up or down.
 This is where you _edit_ the transpose value and the sequence number
 itself in a blue track voice.
 
-As soon as you start typing hexadecimal digits, the XXYY word turns
+As soon as you start typing hexadecimal digits, the `XXYY` word turns
 white and you must press *Enter* to accept or *Esc* to cancel (cursor up
 or down is prohibited until this is done).
 
@@ -149,10 +149,10 @@ altering the size of the sequence.
 insert and delete while also altering the size of the sequence.
 *Ctrl+Backspace* also works in Windows for deleting the previous
 row while also altering the size of the sequence.
-* *Space* to erase an instrument or command value, or for a --- (gate
+* *Space* to erase an instrument or command value, or for a `---` (gate
 off) event.
-* *Shift+Space* for a {plus}{plus}{plus} (gate on) event.
-* *Shift+Enter* toggles a ** (tie note) on and off.
+* *Shift+Space* for a `{plus}{plus}{plus}` (gate on) event.
+* *Shift+Enter* toggles a `+**+` (tie note) on and off.
 * *Ctrl+Space* erases an entire row (i.e. the instrument, command
 and note).
 * *Ctrl+I* adds the value for the current instrument (hit it again

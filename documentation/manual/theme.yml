@@ -12,9 +12,13 @@ font:
       italic: GEM_FONTS_DIR/notosans-italic-subset.ttf
       bold_italic: GEM_FONTS_DIR/notosans-bold_italic-subset.ttf
 
+base:
+  font-family: Noto Sans
+  font-color: 000000
+  text-align: left
+
 title-page:
   text-align: center
-  font-family: Noto Sans
   title:
     top: 20%
     font-size: 60
@@ -36,7 +40,32 @@ title-page:
     font-color: 7F7F7F
 
 heading:
-  font-color: $base-font-color
+  font-color: 003399
+  font-style: normal
+
+quote:
+  font-size: $base-font-size
+  font-style: italic
+  font-color: 003399
+  border-width: [0.5, 0]
+  border-left-width: 0
+  border-color: 003399
+  padding: [10, 36, 10, 36]
+
+# Courier is built into PDF, so it needs no font file. No color of its own:
+# code gets the color of the text around it
+codespan:
+  font-family: Courier
+  font-size: 1.1em
+  font-color: ~
+
+code:
+  font-family: Courier
+
+# Bold text, see pdf-converter.rb
+role:
+  strong:
+    font-color: 003399
 
 link:
   font-color: 0000EE

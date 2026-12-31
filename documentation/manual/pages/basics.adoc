@@ -12,7 +12,7 @@ ____
 
 SF2 files are actually PRG files in disguise. You can open e.g. the VICE
 emulator and drag-and-drop an SF2 file there. It even has a small
-interrupt driver. Just type SYS4093 and your source tune should play,
+interrupt driver. Just type `SYS4093` and your source tune should play,
 showing the rastertime it uses.
 
 === Editor
@@ -69,9 +69,9 @@ reSID (see Stereo below).
 
 The core of the editor is the three blue tracks for the SID voices.
 Click on any one and you can use the *Enter* key to toggle between the
-order list entry and its contents. The entry has the format XXYY, where
-XX is transpose and YY the sequence number. XX is usually A0 as the
-default. Type e.g. 94 for one octave lower, or AC for one octave higher.
+order list entry and its contents. The entry has the format `XXYY`, where
+`XX` is transpose and `YY` the sequence number. `XX` is usually `A0` as the
+default. Type e.g. `94` for one octave lower, or `AC` for one octave higher.
 
 image:image3.png[Screenshot 3,width=594,height=160]
 
@@ -85,7 +85,7 @@ Only, the bottom sequences won’t magically disappear, of course.
 
 The first column to the left is the instrument number, and the second is
 the command. You can also toggle tie note on or off with
-*Shift+Enter*. A ** in the instrument column indicates that the
+*Shift+Enter*. A `+**+` in the instrument column indicates that the
 note is tied, which means that the effects of the note will not restart.
 This can be useful when using portamento.
 
@@ -97,14 +97,14 @@ a piano like this:
 
 image:image5.png[Screenshot 5,width=243,height=137]
 
-You can replace with --- (gate off) with *Space* or with
-{plus}{plus}{plus} (gate on) with *Shift+Space*. SID Factory II
+You can replace with `---` (gate off) with *Space* or with
+`{plus}{plus}{plus}` (gate on) with *Shift+Space*. SID Factory II
 thus adheres to the same gate on/off system that JCH’s C64 editor did.
 This is different from how GoatTracker and CheeseCutter handles it. The
 SID chip uses an link:++https://en.wikipedia.org/wiki/Envelope_(music)++[ADSR
 envelope] to control the amplitude of each voice. If there are
-{plus}{plus}{plus} below the note, the amplitude is attacked, decayed
-and sustained. Changing to --- later releases it.
+`{plus}{plus}{plus}` below the note, the amplitude is attacked, decayed
+and sustained. Changing to `---` later releases it.
 
 Using this gate system can sometimes be more work than the simpler gate
 off indicator used by most other modern C64 editors, but it does have
@@ -277,7 +277,7 @@ Simple hit *Enter* and edit it, then hit *Enter* again to accept, or
 Some table bytes may have one or more bits for controlling minor
 details. For example, the standard driver 11 has a byte with flags in an
 instrument row. Normally you would have to add the bit values together
-in your head, like e.g. 80 and 40 is C0, but you don’t have to do that
+in your head, like e.g. `80` and `40` is `C0`, but you don’t have to do that
 in SID Factory II. It has a bit selector built in. Just hit
 *Shift+Enter* on that value, and you can set the bits with the
 *Space* key as you cursor up and down. Then hit *Enter* to accept, or
@@ -328,14 +328,14 @@ pointer value and then hit *Ctrl+Enter*.
 ==== Wave
 
 If the driver offers a wave table, it usually sets the waveform in the
-left column, and the semitones add value in the right. For example, 11
-0c means use the triangle waveform and play it one octave higher than
-what the note in the sequence states. However, if you add 80 to the
+left column, and the semitones add value in the right. For example,
+`11 0c` means use the triangle waveform and play it one octave higher than
+what the note in the sequence states. However, if you add `80` to the
 right value, it will be a static note chosen directly from the table of
 frequency values. This is great for e.g. drums.
 
-A left value of 7f expects the right value to be an absolute pointer to
-a different row. For example, 7f 02 means that it should wrap back to
+A left value of `7f` expects the right value to be an absolute pointer to
+a different row. For example, `7f 02` means that it should wrap back to
 the third row in the table.
 
 The above rules are common but might change when a different driver is
@@ -345,7 +345,7 @@ loaded.
 
 If the driver offers a pulse table, it is used to define the range and
 speeds of which the pulse travels to produce the swooping effects of
-waveform 41 as well as a few combined waveforms. Hit *F12* to open an
+waveform `41` as well as a few combined waveforms. Hit *F12* to open an
 expanded overlay that explains the commands in this table. Look for the
 pink color.
 
@@ -383,12 +383,12 @@ table. Look for the green color.
 
 In the default driver that loads when SID Factory II starts (driver 11)
 the arpeggio only affects the values in the _wave table_ where semitone
-add values are set to 00. Other add values ignore the arpeggio.
+add values are set to `00`. Other add values ignore the arpeggio.
 
 ==== Init
 
 If the init table is present in the current driver, it points to a tempo
-table row and sets the main volume with 00 0f (the latter is the loudest
+table row and sets the main volume with `00 0f` (the latter is the loudest
 volume possible in the SID chip). Multiple entries here are used for
 multi-songs. If you hit *F12* to open the overlay, you can find its
 details in the box outlined in white.
@@ -423,7 +423,7 @@ values a few frames before the next note triggers. How to design hard
 restart in a player varies a lot depending on the creator, but in SID
 Factory II, most drivers that use it triggers the effect exactly two
 frames before. Say you trigger a note and keep it gated on with
-{plus}{plus}{plus} rows for a few rows, adding up to a total of 15
+`{plus}{plus}{plus}` rows for a few rows, adding up to a total of 15
 frames. The note is first triggered with the ADSR defined in the
 instrument. After 13 of its 15 frames have passed, the hard restart
 takes over. It gates off and applies a different set of ADSR. Depending
@@ -435,7 +435,7 @@ stumbling.
 Defining this new ADSR is where the HR table comes in. In the default
 driver that loads when SID Factory II starts (driver 11) you can enable
 hard restart with a flag in the instrument and point to an ADSR value in
-the HR table. This is typically 0F 00 which brings the note down fast.
+the HR table. This is typically `0F 00` which brings the note down fast.
 There is usually no reason to change this, but as you become more
 proficient with composing, you may want to experiment. You can also
 leave it as is for most instruments and create a second ADSR set that
@@ -455,12 +455,12 @@ and 60 times a second on NTSC.
 
 Smaller values mean a faster tune. Depending on whether the driver uses
 hard restart and how this is set up, there may be a minimum value that
-works well with the driver. Usually this is 02, but if you are using a
+works well with the driver. Usually this is `02`, but if you are using a
 driver that doesn’t have hard restart (or uses a tight model of it) it
 may be smaller. The table won’t prevent you from trying small values,
 however, and sometimes they _may_ work in a chain.
 
-You may have a chain of tempo values until the wrap byte 7f restarts it.
+You may have a chain of tempo values until the wrap byte `7f` restarts it.
 Every time the driver exhausts a tempo value, it will count down on the
 next one. This makes it possible to make funky shuffle rhythms or e.g.
 2½ speeds. Sometimes it can also be handy to match the speed of a real
@@ -502,7 +502,7 @@ loaded.
 
 ____
 *TIP:* To study the rastertime, drag-and-drop an SF2 file into VICE and
-type SYS4093.
+type `SYS4093`.
 ____
 
 The details of each driver, and what the values in each table mean, are
@@ -543,7 +543,7 @@ _sf2driver11_05_3sid.prg_ and _sf2driver11_05_4sid.prg_
 are driver 11.05 for 2, 3 or 4 SID chips. Every SID has three tracks of
 its own: tracks 1 to 3 play on the first SID, tracks 4 to 6 on the
 second, 7 to 9 on the third and 10 to 12 on the fourth. The SIDs are
-placed at $D400, $D420, $D440 and $D460.
+placed at `$D400`, `$D420`, `$D440` and `$D460`.
 
 Instruments, commands and all the other tables are shared by all SIDs.
 Every SID has its own filter, filter program and main volume.
@@ -627,7 +627,7 @@ quite simple – copy and rename one of the INI files in the
 _color_schemes_ sub directory, edit it, and change the hexadecimal
 RGB values there. You can create all new variable names and use them
 instead of values by prefixing them with a colon. Remember to also add
-new ColorScheme.Name and .Filename lines in _config.ini_ too.
+new `ColorScheme.Name` and `.Filename` lines in _config.ini_ too.
 
 _If you manage to create a nice color scheme, consider sending it to us
 for future inclusion._
@@ -657,8 +657,8 @@ instruments fast, we recommend waiting until packing the song, if you
 can. The reason for this is that the tidying of tables may change a lot
 of the instrument and command numbers you are used to for that song. The
 song should of course not break, but it can be a little confusing to
-learn that the bass drum on 15 is now 11 and the wave command on 1A is
-now 14.
+learn that the bass drum on `15` is now `11` and the wave command on `1A` is
+now `14`.
 
 When selecting the packer option, you are first asked where you would
 like to place the tune in memory, and you can also change the zero page
@@ -668,7 +668,7 @@ _And now comes the important part._
 
 If you type a filename without an extension, it will save to a PRG file
 as the default. But if you want to save it as a SID file, you have to
-specify the .sid extension too. Now SID Factory II asks for the title,
+specify the `.sid` extension too. Now SID Factory II asks for the title,
 author and copyright strings, and then saves a SID file.
 
 When you save a multi SID tune as a SID file, the dialog also asks for

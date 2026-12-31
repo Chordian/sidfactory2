@@ -135,6 +135,7 @@ $(ARTIFACTS_FOLDER)/config:
 .PHONY: docs
 docs:
 	asciidoctor-pdf --failure-level WARN \
+		-r ./documentation/manual/pdf-converter.rb \
 		-a pdf-theme=documentation/manual/theme.yml \
 		-o documentation/manual/user_manual.pdf \
 		documentation/manual/manual.adoc
