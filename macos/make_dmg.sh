@@ -5,7 +5,7 @@ set -e
 rm -f "${DMG}"
 
 # mount the temporary image
-DEVICE=$(hdiutil attach -readwrite -noverify -noautoopen "${DMG_RAW}" | egrep '^/dev/' | sed 1q | awk '{print $1}')
+DEVICE=$(diskutil image attach -nobrowse "${DMG_RAW}" | grep -E '^/dev/' | sed 1q | awk '{print $1}')
 sleep 5 
 
 # layout the window (this doesn't work reliably yet)
@@ -54,7 +54,7 @@ sync
 sync
 
 # unmount
-hdiutil detach "${DEVICE}"
+diskutil eject "${DEVICE}"
 
 # make the final compressed DMG
-hdiutil convert "${DMG_RAW}" -format UDZO -imagekey zlib-level=9 -o "${DMG}"
+diskutil image create from "${DMG_RAW}" --format UDZO "${DMG}"
