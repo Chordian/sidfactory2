@@ -18,11 +18,21 @@ functions behind the keys, please consult the manual.
 | &#8679; <kbd>F9</kbd>                  | PAL / NTSC                     |
 | <kbd>ctrl</kbd> <kbd>F9</kbd>          | Stereo panning layout          |
 | &#8679; <kbd>ctrl</kbd> <kbd>F9</kbd>  | Stereo panning mode            |
+| &#8997; o                              | reSID / ASID / USBSID-Pico     |
+| &#8679; &#8997; o                      | Select USBSID-Pico SIDs        |
 | <kbd>ctrl</kbd> u                      | Upper / lower case hex numbers |
 | <kbd>ctrl</kbd> <kbd>F7</kbd>          | Cycle colorscheme              |
 | <kbd>ctrl</kbd> <kbd>F12</kbd>         | Window width 1 / 2 / 3 / 4 SID |
 | <kbd>F6</kbd>                          | File utilities                 |
 | <kbd>ctrl</kbd> <kbd>F10</kbd>         | Load tune in current driver    |
+
+## Startup
+
+| Key           | Function                          |
+| ------------- | --------------------------------- |
+| <kbd>F1</kbd> | Select MIDI device for ASID       |
+| <kbd>F2</kbd> | Select USBSID-Pico boards         |
+| <kbd>F3</kbd> | Select SIDs on USBSID-Pico boards |
 
 ## File menu
 
