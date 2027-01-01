@@ -45,7 +45,7 @@ EXE=$(ARTIFACTS_FOLDER)/$(APP_NAME)
 # Compiler
 CC=g++
 CC_FLAGS=$(shell sdl2-config --cflags) -I$(SOURCE) -D_SF2_$(PLATFORM) -D_BUILD_NR=\"$(BUILD_NR)\" -std=gnu++14 -g
-LINKER_FLAGS=$(shell sdl2-config --libs) -lstdc++ -flto
+LINKER_FLAGS=$(shell sdl2-config --libs) -flto
 
 # USBSID-Pico driver
 # Goals clean and ubuntu (build in a container) need no host libraries
