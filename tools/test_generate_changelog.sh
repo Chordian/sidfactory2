@@ -123,7 +123,49 @@ test_append_when_no_build_section() {
   assert_contains "intro kept" "Some intro text." "$content"
 }
 
+test_no_release_tag() {
+  fixture
+  commit "Added: Something (#240)"
+
+  bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
+  assert_eq "exit code" "1" "$?"
+  assert_eq "stderr non-empty" "yes" "$([ -s "$tmp/err.log" ] && echo yes || echo no)"
+  assert_eq "changelog not created" "no" "$([ -f changelog.md ] && echo yes || echo no)"
+}
+
+test_no_prefixed_entries() {
+  fixture
+  commit "Initial"
+  git tag release-20260314
+  commit "Update the changelog for the next release (#232)"
+  printf '# Changelog\n\nOld content.\n' > changelog.md
+  cp changelog.md "$tmp/before.md"
+
+  bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
+  assert_eq "exit code" "1" "$?"
+  assert_eq "stderr non-empty" "yes" "$([ -s "$tmp/err.log" ] && echo yes || echo no)"
+  assert_eq "changelog untouched" "identical" "$(cmp -s changelog.md "$tmp/before.md" && echo identical || echo changed)"
+}
+
+test_same_day_section_untouched() {
+  fixture
+  commit "Initial"
+  git tag release-20260314
+  commit "Added: First feature (#240)"
+  bash "$SCRIPT_DIR/generate_changelog.sh" >/dev/null 2>&1
+  commit "Added: Second feature (#241)"
+  cp changelog.md "$tmp/before.md"
+
+  bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
+  assert_eq "exit code" "0" "$?"
+  assert_eq "changelog untouched on same-day re-run" "identical" "$(cmp -s changelog.md "$tmp/before.md" && echo identical || echo changed)"
+  assert_not_contains "later entry not merged in" "Second feature" "$(cat changelog.md)"
+}
+
 test_happy_path
 test_insert_before_existing_build_section
 test_append_when_no_build_section
+test_no_release_tag
+test_no_prefixed_entries
+test_same_day_section_untouched
 summary

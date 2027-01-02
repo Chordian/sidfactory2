@@ -24,10 +24,15 @@ for category in Added Changed Fixed Removed; do
   fi
 done
 
-count=$(grep -c '' <<<"$entries")
+count=$(grep -c . <<<"$entries" || true)
 if [ "$count" -eq 0 ]; then
   echo "error: no changelog entries since $tag" >&2
   exit 1
+fi
+
+if [ -f changelog.md ] && grep -q "^### Build $(date +%Y%m%d)\$" changelog.md; then
+  echo "Section for today already exists in changelog.md; leaving it untouched."
+  exit 0
 fi
 
 section="### Build $(date +%Y%m%d)"$'\n\n'"$section"
