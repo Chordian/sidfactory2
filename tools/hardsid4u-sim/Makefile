@@ -1,4 +1,4 @@
-# Test of the HardSID 4U output on a simulated device, see README.md
+# Test of the HardSID 4U and UPlay output on a simulated device, see README.md
 #
 #   make test               build and run the test
 #   make test SANITIZE=thread   same, with a sanitizer
@@ -21,6 +21,7 @@ endif
 .PHONY: test
 test: $(TEST)
 	./$(TEST)
+	./$(TEST) uplay
 
 $(TEST): $(SRC) $(HEADERS)
 	mkdir -p $(BUILD)

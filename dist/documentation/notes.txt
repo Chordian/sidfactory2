@@ -16,7 +16,7 @@ Context         Windows keys                macOS keys                  Purpose
 --------------------------------------------------------------------------------------------------------------------------------------
 STARTUP         F1                          F1                          Select MIDI output device for ASID protocol
                 F2                          F2                          Select USBSID-Pico board(s), if more than one is connected
-                F3                          F3                          Select the SID(s) to play on (USBSID-Pico or HardSID 4U)
+                F3                          F3                          Select the SID(s) to play on (USBSID-Pico, HardSID 4U or UPlay)
                 F10                         F10                         Load SF2 song or driver
                 Space                       Space                       Enter the main editor
 --------------------------------------------------------------------------------------------------------------------------------------
@@ -174,8 +174,8 @@ SETTINGS        F9                          F9                          Toggle 6
 
                 Ctrl + p                    Ctrl + p                    Toggle follow-play
 
-                Alt + o                     Alt + o                     Toggle output (reSID emulator, ASID, USBSID-Pico or HardSID 4U)
-                Alt + Shift + o             Alt + Shift + o             Select the SID(s) to play on (USBSID-Pico or HardSID 4U)
+                Alt + o                     Alt + o                     Toggle output (reSID, ASID, USBSID-Pico, HardSID 4U or UPlay)
+                Alt + Shift + o             Alt + Shift + o             Select the SID(s) to play on (USBSID-Pico, HardSID 4U or UPlay)
 --------------------------------------------------------------------------------------------------------------------------------------
 SONGLIST        Up/Down                     Up/Down                     Move up or down in the songlist
                 Page Up/Down                Fn + Up/Down                Move several rows up/down in the songlist

@@ -19,6 +19,7 @@ namespace Emulation
 {
 	class CPUMemory;
 	class ExecutionHandler;
+	class HardSID4U;
 	class SIDProxy;
 }
 
@@ -122,9 +123,9 @@ namespace Editor
 		void DoSIDSelectionDialog();
 		void DoUSBSIDDialog();
 		void UpdateUSBSID();
-		void DoHardSID4UDialog();
+		void DoHardSIDDialog();
 		void ShowSIDsInUse();
-		void UpdateHardSID4U();
+		void UpdateHardSID(Emulation::HardSID4U* inHardSID);
 		void DoClearAllMuteState();
 		void DoRestoreMuteState();
 		void DoMoveToEventPositionOfSelectedMarker();

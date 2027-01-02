@@ -1,4 +1,4 @@
-// Plays on the simulated HardSID 4U and checks what arrives there
+// Plays on the simulated HardSID 4U, or UPlay with the argument "uplay", and checks what arrives there
 
 #include "simulator.h"
 
@@ -14,6 +14,7 @@
 #include <vector>
 
 using Emulation::HardSID4U;
+using Model = Emulation::HardSID4UStream::Model;
 using Clock = std::chrono::steady_clock;
 
 namespace
@@ -464,13 +465,205 @@ static void CheckReset()
 }
 
 
-int main()
+namespace
+{
+	// Writes that arrive while feeding with this number of SIDs. Each SID writes its own volume
+	std::vector<HardSID4USim::Write> FeedSIDs(HardSID4U& ioOutput, double inSeconds, unsigned int inSIDCount)
+	{
+		HardSID4USim::TakeWrites();
+
+		const Clock::time_point start = Clock::now();
+
+		while (std::chrono::duration<double>(Clock::now() - start).count() < inSeconds)
+		{
+			const unsigned int frames_due = ioOutput.FramesDue(CYCLES_PER_FRAME, 0.0058);
+
+			for (unsigned int i = 0; i < frames_due; ++i)
+			{
+				ioOutput.BeginFrame();
+
+				for (unsigned int sid = 0; sid < inSIDCount; ++sid)
+					ioOutput.Write(sid, 0x18, static_cast<unsigned char>(0x0f - sid), 100);
+
+				ioOutput.EndFrame(CYCLES_PER_FRAME);
+			}
+
+			std::this_thread::sleep_for(std::chrono::microseconds(5800));
+		}
+
+		return HardSID4USim::TakeWrites();
+	}
+
+
+	void TestUPlayPace(HardSID4U& ioOutput)
+	{
+		// 256 and 4096 samples at 44100 Hz
+		for (const int callback_microseconds : { 5800, 93000 })
+		{
+			const double seconds = 3.0;
+
+			Feed(ioOutput, 0.3, callback_microseconds);
+			HardSID4USim::WatchPlayback(true);
+
+			const int frames = Feed(ioOutput, seconds, callback_microseconds);
+			const HardSID4USim::Counters counters = HardSID4USim::GetCounters();
+			const double expected_frames = seconds * C64_CLOCK_RATE / CYCLES_PER_FRAME;
+			const double frames_per_callback = callback_microseconds / 1000000.0 * C64_CLOCK_RATE / CYCLES_PER_FRAME;
+
+			HardSID4USim::WatchPlayback(false);
+
+			std::printf("      callback every %d us: %d frames, %.0f expected, %u underruns\n", callback_microseconds, frames, expected_frames, counters.m_Underruns);
+
+			Check(std::fabs(frames - expected_frames) <= 4.0 + frames_per_callback, "the device sets the pace");
+			Check(counters.m_SecondsLost < 0.0001 * seconds, "padding and crowded writes do not slow the device down");
+			Check(counters.m_Underruns <= 1, "the device does not run dry");
+		}
+	}
+
+
+	// Closes the output and checks what is left behind
+	void CheckUPlayClose(HardSID4U& ioOutput, unsigned int inSocket)
+	{
+		Feed(ioOutput, 0.3);
+		HardSID4USim::TakeWrites();
+		ioOutput.SetActive(false);
+
+		unsigned int registers[0x20];
+		std::memset(registers, 0xff, sizeof(registers));
+		bool only_socket = true;
+
+		for (const HardSID4USim::Write& write : HardSID4USim::TakeWrites())
+		{
+			registers[write.m_Register] = write.m_Data;
+			only_socket = only_socket && write.m_Socket == inSocket;
+		}
+
+		Check(only_socket && std::all_of(registers, registers + 0x19, [](unsigned int inValue) { return inValue == 0; }), "closing silences the SID");
+		Check(!HardSID4USim::GetPower(), "closing switches the power off");
+	}
+
+
+	int TestUPlay()
+	{
+		HardSID4USim::SetModel(HardSID4USim::Device::UPlay);
+
+		HardSID4U output(Model::UPlay);
+		HardSID4U output_4u;
+
+		Check(std::strcmp(output.GetName(), "HardSID UPlay") == 0 && output.GetModel() == Model::UPlay, "has its name");
+		Check(HardSID4U::IsConnected(Model::UPlay), "detected before it is opened");
+		Check(!HardSID4U::IsConnected(), "not detected as a 4U");
+		Check(!output_4u.SetActive(true) && output_4u.GetOpenError().empty(), "a 4U output does not open it");
+
+		Check(output.SetActive(true), "opens");
+		Check(HardSID4USim::GetRelaySocket() == 0 && HardSID4USim::GetPower(), "socket 1 connected and powered");
+
+		const std::vector<HardSID4USim::Write> reset = HardSID4USim::TakeWrites();
+		Check(PlaysOnlyOn(reset, 0), "opening resets the connected SID only");
+
+		TestUPlayPace(output);
+
+		Check(PlaysOnlyOn(FeedSIDs(output, 0.3, 1), 0), "writes arrive on the connected socket");
+
+		output.SetSIDCount(2);
+		FeedSIDs(output, 0.2, 2);
+
+		const std::vector<HardSID4USim::Write> first_sid = FeedSIDs(output, 0.3, 2);
+
+		Check(output.GetSocketsInUse() == std::vector<unsigned int>{ 0 }, "one socket in use with a 2 SID tune");
+		Check(PlaysOnlyOn(first_sid, 0) && std::all_of(first_sid.begin(), first_sid.end(),
+			[](const HardSID4USim::Write& inWrite) { return inWrite.m_Data == 0x0f; }), "the second SID of the tune is dropped");
+
+		// Switch while playing. Invalid entries and further ones are ignored
+		HardSID4USim::TakeWrites();
+		output.SelectSockets({ 3, 1, 0 });
+
+		const std::vector<HardSID4USim::Write> switching = FeedSIDs(output, 0.8, 2);
+
+		Check(output.GetSocketsInUse() == std::vector<unsigned int>{ 1 }, "one socket in use after selecting");
+		Check(HardSID4USim::GetRelaySocket() == 1 && HardSID4USim::GetPower(), "the relay moves to socket 2");
+
+		const auto moved = std::find_if(switching.begin(), switching.end(),
+			[](const HardSID4USim::Write& inWrite) { return inWrite.m_Socket == 1; });
+
+		Check(moved != switching.end() && std::all_of(moved, switching.end(),
+			[](const HardSID4USim::Write& inWrite) { return inWrite.m_Socket == 1; }), "no writes to the old socket afterwards");
+		Check(PlaysOnlyOn(FeedSIDs(output, 0.3, 2), 1), "plays on socket 2");
+
+		// A relay switch takes 210 ms of delays
+		const uint64_t before = FeedSIDs(output, 0.2, 2).back().m_Cycle;
+		output.SelectSockets({ 1 });
+
+		const std::vector<HardSID4USim::Write> same = FeedSIDs(output, 0.3, 2);
+		bool steady = !same.empty();
+		uint64_t previous = before;
+
+		for (const HardSID4USim::Write& write : same)
+		{
+			steady = steady && write.m_Socket == 1 && write.m_Cycle - previous < 100000;
+			previous = write.m_Cycle;
+		}
+
+		Check(steady && HardSID4USim::GetPower(), "selecting the same socket does not switch");
+
+		output.SetSIDCount(1);
+
+		// Stopped playback: no frames follow the silence
+		Feed(output, 0.3);
+		HardSID4USim::TakeWrites();
+		output.Silence();
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+
+		unsigned int silenced = 0;
+
+		for (const HardSID4USim::Write& write : HardSID4USim::TakeWrites())
+			silenced += write.m_Register == 0x18 && write.m_Data == 0 ? 1 : 0;
+
+		Check(silenced > 0, "a silence arrives without further frames");
+
+		CheckUPlayClose(output, 1);
+
+		HardSID4USim::TakeWrites();
+		Check(output.SetActive(true), "opens again");
+		Check(HardSID4USim::GetRelaySocket() == 1 && HardSID4USim::GetPower(), "the selected socket is connected and powered again");
+		Check(PlaysOnlyOn(FeedSIDs(output, 0.3, 1), 1), "plays after opening again");
+		CheckUPlayClose(output, 1);
+		Check(output.SetActive(true), "opens once more");
+
+		Check(output.Update() == HardSID4U::Event::None, "no failure reported while the device works");
+		Check(HardSID4USim::GetCounters().m_ProtocolErrors == 0, "nothing sent that the device chokes on");
+
+		Feed(output, 0.3);
+		HardSID4USim::SetAttached(false);
+		Check(FeedUntilEvent(output) == HardSID4U::Event::Lost, "unplugging is reported");
+		Check(!HardSID4U::IsConnected(Model::UPlay), "an unplugged device is not detected");
+
+		std::printf("\n%d failure(s)\n", s_Failures);
+
+		return s_Failures == 0 ? 0 : 1;
+	}
+}
+
+
+int main(int inArgumentCount, char** inArguments)
 {
 	HardSID4USim::SetRecording(true);
+
+	if (inArgumentCount > 1 && std::strcmp(inArguments[1], "uplay") == 0)
+		return TestUPlay();
+
+	HardSID4USim::SetModel(HardSID4USim::Device::HardSID4U);
 
 	HardSID4U output;
 
 	Check(HardSID4U::IsConnected(), "detected before it is opened");
+	Check(!HardSID4U::IsConnected(Model::UPlay), "not detected as a UPlay");
+
+	{
+		HardSID4U output_uplay(Model::UPlay);
+		Check(!output_uplay.SetActive(true) && output_uplay.GetOpenError().empty(), "a UPlay output does not open it");
+	}
+
 	Check(output.SetActive(true), "opens");
 	CheckReset();
 

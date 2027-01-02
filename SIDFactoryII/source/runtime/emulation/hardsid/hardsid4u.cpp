@@ -26,7 +26,8 @@ namespace Emulation
 	namespace
 	{
 		const uint16_t VENDOR_ID = 0x6581;
-		const uint16_t PRODUCT_ID = 0x8580;
+		const uint16_t PRODUCT_ID_4U = 0x8580;
+		const uint16_t PRODUCT_ID_UPLAY = 0x8581;
 
 		const unsigned char ENDPOINT_STREAM = 0x02;
 		const unsigned char ENDPOINT_STATUS = 0x81;
@@ -77,7 +78,13 @@ namespace Emulation
 		const unsigned char VOICE_COUNT = 3;
 		const unsigned char VOICE_REGISTER_COUNT = 7;
 
-		const char* const POWER_CYCLE_HINT = "HardSID 4U does not respond, switch it off and on";
+		const char* const POWER_CYCLE_HINT_4U = "HardSID 4U does not respond, switch it off and on";
+		const char* const POWER_CYCLE_HINT_UPLAY = "HardSID UPlay does not respond, unplug it and plug it back in";
+
+		const char* ModelName(Model inModel)
+		{
+			return inModel == Model::UPlay ? "HardSID UPlay" : "HardSID 4U";
+		}
 
 		double C64ClockRate(bool inPAL)
 		{
@@ -114,22 +121,23 @@ namespace Emulation
 #endif
 		}
 
-		bool IsHardSID4U(libusb_device* inDevice)
+		bool IsDevice(libusb_device* inDevice, Model inModel)
 		{
 			libusb_device_descriptor descriptor;
 
 			return libusb_get_device_descriptor(inDevice, &descriptor) == 0
-				&& descriptor.idVendor == VENDOR_ID && descriptor.idProduct == PRODUCT_ID;
+				&& descriptor.idVendor == VENDOR_ID
+				&& descriptor.idProduct == (inModel == Model::UPlay ? PRODUCT_ID_UPLAY : PRODUCT_ID_4U);
 		}
 
 		// "1,3" to { 0, 2 }
-		std::vector<unsigned int> ParseSockets(const std::string& inList)
+		std::vector<unsigned int> ParseSockets(const std::string& inList, unsigned int inSocketCount)
 		{
 			std::vector<unsigned int> sockets;
 
 			for (const char character : inList)
 			{
-				if (character < '1' || character >= static_cast<char>('1' + SOCKET_COUNT))
+				if (character < '1' || character >= static_cast<char>('1' + inSocketCount))
 					continue;
 
 				const unsigned int socket = static_cast<unsigned int>(character - '1');
@@ -143,8 +151,9 @@ namespace Emulation
 	}
 
 
-	HardSID4U::HardSID4U()
-		: m_Context(nullptr)
+	HardSID4U::HardSID4U(Model inModel)
+		: m_Model(inModel)
+		, m_Context(nullptr)
 		, m_Handle(nullptr)
 		, m_Active(false)
 		, m_Failure(static_cast<int>(Event::None))
@@ -152,6 +161,8 @@ namespace Emulation
 		, m_SIDCount(1)
 		, m_PAL(true)
 		, m_LeadTimeMs(LEAD_TIME_DEFAULT_MS)
+		, m_ConnectedSocket(0)
+		, m_Builder(inModel)
 		, m_FramePosition(0)
 		, m_Frequencies{}
 		, m_QueuedCycles(0)
@@ -162,9 +173,15 @@ namespace Emulation
 	{
 		const ConfigFile& config = Global::instance().GetConfig();
 
-		m_SelectedSockets = ParseSockets(GetSingleConfigurationValue<Config::ConfigValueString>(config, "Playback.HardSID4U.Sockets", std::string("")));
+		const char* const sockets_key = IsUPlay() ? "Playback.HardSIDUPlay.Socket" : "Playback.HardSID4U.Sockets";
+		const char* const lead_time_key = IsUPlay() ? "Playback.HardSIDUPlay.LeadTime" : "Playback.HardSID4U.LeadTime";
 
-		const int lead_time = GetSingleConfigurationValue<Config::ConfigValueInt>(config, "Playback.HardSID4U.LeadTime", static_cast<int>(LEAD_TIME_DEFAULT_MS));
+		m_SelectedSockets = ParseSockets(GetSingleConfigurationValue<Config::ConfigValueString>(config, sockets_key, std::string("")), GetSocketCount(m_Model));
+
+		if (IsUPlay() && m_SelectedSockets.size() > 1)
+			m_SelectedSockets.resize(1);
+
+		const int lead_time = GetSingleConfigurationValue<Config::ConfigValueInt>(config, lead_time_key, static_cast<int>(LEAD_TIME_DEFAULT_MS));
 		m_LeadTimeMs = static_cast<unsigned int>(std::min(std::max(lead_time, static_cast<int>(LEAD_TIME_MIN_MS)), static_cast<int>(LEAD_TIME_MAX_MS)));
 	}
 
@@ -191,7 +208,13 @@ namespace Emulation
 	}
 
 
-	bool HardSID4U::IsConnected()
+	const char* HardSID4U::GetName() const
+	{
+		return ModelName(m_Model);
+	}
+
+
+	bool HardSID4U::IsConnected(Model inModel)
 	{
 		libusb_context* context = nullptr;
 
@@ -203,7 +226,7 @@ namespace Emulation
 		bool connected = false;
 
 		for (ssize_t i = 0; i < device_count && !connected; ++i)
-			connected = IsHardSID4U(devices[i]);
+			connected = IsDevice(devices[i], inModel);
 
 		if (device_count >= 0)
 			libusb_free_device_list(devices, 1);
@@ -230,6 +253,24 @@ namespace Emulation
 	void HardSID4U::SelectSockets(const std::vector<unsigned int>& inSockets)
 	{
 		std::lock_guard<std::mutex> lock(m_Mutex);
+
+		if (IsUPlay())
+		{
+			const auto valid = std::find_if(inSockets.begin(), inSockets.end(),
+				[&](unsigned int inSocket) { return inSocket < GetSocketCount(m_Model); });
+
+			m_SelectedSockets.clear();
+
+			if (valid != inSockets.end())
+				m_SelectedSockets.push_back(*valid);
+
+			const unsigned int socket = SocketsInUse().front();
+
+			if (m_Active && socket != m_ConnectedSocket)
+				QueueSocketSwitch(socket);
+
+			return;
+		}
 
 		m_SelectedSockets = inSockets;
 
@@ -382,6 +423,9 @@ namespace Emulation
 
 	std::vector<unsigned int> HardSID4U::SocketsInUse() const
 	{
+		if (IsUPlay())
+			return { m_SelectedSockets.empty() ? 0u : m_SelectedSockets.front() };
+
 		if (!m_SelectedSockets.empty())
 			return m_SelectedSockets;
 
@@ -443,7 +487,7 @@ namespace Emulation
 
 	void HardSID4U::AddSilence(Builder& ioBuilder) const
 	{
-		for (unsigned int socket = 0; socket < SOCKET_COUNT; ++socket)
+		for (unsigned int socket = 0; socket < GetChipCount(m_Model); ++socket)
 		{
 			for (unsigned char sid_register = 0; sid_register < SID_REGISTER_COUNT; ++sid_register)
 			{
@@ -467,12 +511,61 @@ namespace Emulation
 	void HardSID4U::QueueSilence()
 	{
 		// Writes of a frame in progress would sound after the silence
-		m_Builder = Builder();
+		m_Builder = Builder(m_Model);
 		ResetFrequencies();
 
-		Builder builder;
+		Builder builder(m_Model);
 		AddSilence(builder);
 		QueueBlocks(builder.Finish());
+
+		// No frames may follow, a UPlay would hold the silence back
+		if (IsUPlay())
+			QueueEmptyBlock();
+	}
+
+
+	// Silences the SID, moves the relay and silences the SID on the other socket
+	void HardSID4U::QueueSocketSwitch(unsigned int inSocket)
+	{
+		m_Builder = Builder(m_Model);
+		ResetFrequencies();
+
+		Builder builder(m_Model);
+		AddSilence(builder);
+		AddSelectSocket(builder, inSocket);
+		AddSilence(builder);
+		QueueBlocks(builder.Finish());
+		QueueEmptyBlock();
+
+		m_ConnectedSocket = inSocket;
+	}
+
+
+	// Last blocks before closing
+	void HardSID4U::QueueShutdown()
+	{
+		if (!IsUPlay())
+		{
+			QueueSilence();
+			return;
+		}
+
+		m_Builder = Builder(m_Model);
+		ResetFrequencies();
+
+		Builder builder(m_Model);
+		AddSilence(builder);
+		AddPowerDown(builder);
+		QueueBlocks(builder.Finish());
+		QueueEmptyBlock();
+	}
+
+
+	void HardSID4U::QueueEmptyBlock()
+	{
+		std::vector<Block> blocks;
+		blocks.push_back(MakeEmptyBlock());
+		QueueBlocks(std::move(blocks));
 	}
 
 
@@ -513,14 +606,14 @@ namespace Emulation
 
 		if (!StartDevice() || !ResetSockets())
 		{
-			m_OpenError = POWER_CYCLE_HINT;
+			m_OpenError = IsUPlay() ? POWER_CYCLE_HINT_UPLAY : POWER_CYCLE_HINT_4U;
 			return false;
 		}
 
 		const Clock::time_point now = Clock::now();
 
 		m_Quit = false;
-		m_Builder = Builder();
+		m_Builder = Builder(m_Model);
 		m_FramePosition = 0;
 		ResetFrequencies();
 		m_Pending.clear();
@@ -536,7 +629,7 @@ namespace Emulation
 		m_Thread = std::thread(&HardSID4U::DeviceThread, this);
 		m_Active = true;
 
-		Logging::instance().Info("HardSID 4U: opened");
+		Logging::instance().Info("%s: opened", GetName());
 
 		return true;
 	}
@@ -547,28 +640,33 @@ namespace Emulation
 		if (libusb_init(&m_Context) != 0)
 		{
 			m_Context = nullptr;
-			m_OpenError = "HardSID 4U: libusb failed to start";
+			m_OpenError = std::string(GetName()) + ": libusb failed to start";
 			return false;
 		}
 
 		if (!FindDevice())
 			return false;
 
-		// Always set the configuration, also if it is the current one: it resets the device. Without
-		// the reset the sockets may stay silent
-		int result = libusb_set_configuration(m_Handle, 1);
+		// 4U: always set the configuration, also if it is the current one: it resets the device. Without
+		// the reset the sockets may stay silent. UPlay: set it only if it is not the current one
+		int configuration = 0;
 
-		if (result != 0)
-			Logging::instance().Warning("HardSID 4U: set configuration failed, %s", libusb_error_name(result));
+		if (!IsUPlay() || libusb_get_configuration(m_Handle, &configuration) != 0 || configuration != 1)
+		{
+			const int set_result = libusb_set_configuration(m_Handle, 1);
 
-		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			if (set_result != 0)
+				Logging::instance().Warning("%s: set configuration failed, %s", GetName(), libusb_error_name(set_result));
 
-		result = libusb_claim_interface(m_Handle, 0);
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		}
+
+		const int result = libusb_claim_interface(m_Handle, 0);
 
 		if (result != 0)
 		{
-			Logging::instance().Warning("HardSID 4U: claim failed, %s", libusb_error_name(result));
-			m_OpenError = "HardSID 4U is in use by another program";
+			Logging::instance().Warning("%s: claim failed, %s", GetName(), libusb_error_name(result));
+			m_OpenError = std::string(GetName()) + " is in use by another program";
 			return false;
 		}
 
@@ -576,7 +674,7 @@ namespace Emulation
 	}
 
 
-	// Opens the first HardSID 4U in m_Handle
+	// Opens the first device of the model in m_Handle
 	bool HardSID4U::FindDevice()
 	{
 		libusb_device** devices = nullptr;
@@ -587,7 +685,7 @@ namespace Emulation
 
 		for (ssize_t i = 0; i < device_count && m_Handle == nullptr; ++i)
 		{
-			if (IsHardSID4U(devices[i]))
+			if (IsDevice(devices[i], m_Model))
 			{
 				if (!safe)
 				{
@@ -608,16 +706,16 @@ namespace Emulation
 		if (m_Handle == nullptr)
 		{
 			if (result == LIBUSB_ERROR_NO_DEVICE)
-				Logging::instance().Info("HardSID 4U: no device found");
+				Logging::instance().Info("%s: no device found", GetName());
 			else if (!safe)
 			{
-				Logging::instance().Warning("HardSID 4U: not opened, this version of libusb crashes macOS");
-				m_OpenError = "HardSID 4U not used, this libusb crashes macOS";
+				Logging::instance().Warning("%s: not opened, this version of libusb crashes macOS", GetName());
+				m_OpenError = std::string(GetName()) + " not used, this libusb crashes macOS";
 			}
 			else
 			{
-				Logging::instance().Warning("HardSID 4U: open failed, %s", libusb_error_name(result));
-				m_OpenError = "HardSID 4U not opened, check driver or permissions";
+				Logging::instance().Warning("%s: open failed, %s", GetName(), libusb_error_name(result));
+				m_OpenError = std::string(GetName()) + " not opened, check driver or permissions";
 			}
 
 			return false;
@@ -658,7 +756,7 @@ namespace Emulation
 				std::this_thread::sleep_for(std::chrono::milliseconds(10));
 			}
 
-			Logging::instance().Warning("HardSID 4U: no response to the start block, state %04x", static_cast<int>(status.m_State));
+			Logging::instance().Warning("%s: no response to the start block, state %04x", GetName(), static_cast<int>(status.m_State));
 		}
 
 		return false;
@@ -667,12 +765,25 @@ namespace Emulation
 
 	bool HardSID4U::ResetSockets()
 	{
-		Builder builder;
+		unsigned int socket = 0;
 
+		{
+			std::lock_guard<std::mutex> lock(m_Mutex);
+			socket = SocketsInUse().front();
+			m_ConnectedSocket = socket;
+		}
+
+		Builder builder(m_Model);
+
+		AddSelectSocket(builder, socket);
 		AddReset(builder);
 		AddSilence(builder);
 
-		const std::vector<Block> blocks = builder.Finish();
+		std::vector<Block> blocks = builder.Finish();
+
+		if (IsUPlay())
+			blocks.push_back(MakeEmptyBlock());
+
 		unsigned int cycles = 0;
 
 		const Clock::time_point start = Clock::now();
@@ -693,7 +804,7 @@ namespace Emulation
 				std::this_thread::sleep_for(std::chrono::milliseconds(1));
 			}
 
-			Logging::instance().Warning("HardSID 4U: the device does not play the reset sequence");
+			Logging::instance().Warning("%s: the device does not play the reset sequence", GetName());
 			return false;
 		};
 
@@ -717,7 +828,7 @@ namespace Emulation
 
 		if (seconds < expected_seconds * 0.5)
 		{
-			Logging::instance().Warning("HardSID 4U: the device ignores delays, the reset took %d ms instead of %d ms",
+			Logging::instance().Warning("%s: the device ignores delays, the reset took %d ms instead of %d ms", GetName(),
 				static_cast<int>(seconds * 1000.0), static_cast<int>(expected_seconds * 1000.0));
 			return false;
 		}
@@ -736,14 +847,14 @@ namespace Emulation
 				std::lock_guard<std::mutex> lock(m_Mutex);
 				m_Active = false;
 				DropPendingBlocks();
-				QueueSilence();
+				QueueShutdown();
 				m_Quit = true;
 			}
 
 			m_BlocksQueued.notify_one();
 			m_Thread.join();
 
-			Logging::instance().Info("HardSID 4U: closed");
+			Logging::instance().Info("%s: closed", GetName());
 		}
 
 		m_Active = false;
@@ -782,7 +893,7 @@ namespace Emulation
 
 		if (result != 0 || transferred < STATUS_SIZE)
 		{
-			Logging::instance().Warning("HardSID 4U: status read failed, %s", libusb_error_name(result));
+			Logging::instance().Warning("%s: status read failed, %s", GetName(), libusb_error_name(result));
 			return result != 0 ? result : LIBUSB_ERROR_IO;
 		}
 
@@ -806,7 +917,7 @@ namespace Emulation
 
 		if (result != 0 || transferred != static_cast<int>(inData.size()))
 		{
-			Logging::instance().Warning("HardSID 4U: write failed, %s", libusb_error_name(result));
+			Logging::instance().Warning("%s: write failed, %s", GetName(), libusb_error_name(result));
 			return result != 0 ? result : LIBUSB_ERROR_IO;
 		}
 
@@ -889,7 +1000,7 @@ namespace Emulation
 
 	void HardSID4U::Fail(Event inEvent, const char* inReason)
 	{
-		Logging::instance().Warning("HardSID 4U: %s", inReason);
+		Logging::instance().Warning("%s: %s", GetName(), inReason);
 
 		// Update() closes the output on the main thread
 		m_Active = false;

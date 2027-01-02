@@ -3,13 +3,19 @@
 #include <cstdint>
 #include <vector>
 
-// Controls of the simulated HardSID 4U, see README.md
+// Controls of the simulated HardSID 4U or UPlay, see README.md
 namespace HardSID4USim
 {
+	enum class Device
+	{
+		HardSID4U,
+		UPlay
+	};
+
 	struct Write
 	{
 		uint64_t m_Cycle;		// Sum of all delays in the stream up to the write
-		unsigned int m_Socket;
+		unsigned int m_Socket;		// On a UPlay the socket the relay connects
 		unsigned int m_Register;
 		unsigned int m_Data;
 	};
@@ -27,6 +33,14 @@ namespace HardSID4USim
 	const double CLOCK_RATE = 1000000.0;
 	const double SECONDS_PER_WORD = 1.29e-6;
 	const double SECONDS_PER_WRITE = 4.6e-6;
+
+	// The device attached, a 4U unless the environment variable HARDSID_SIM is "uplay". Set it before the
+	// output opens
+	void SetModel(Device inDevice);
+
+	// UPlay: socket the relay connects, 0 based, and whether the SID has power
+	unsigned int GetRelaySocket();
+	bool GetPower();
 
 	// Plugged in or not
 	void SetAttached(bool inAttached);

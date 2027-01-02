@@ -54,6 +54,7 @@ namespace Emulation
 			ASid* inASID,
 			USBSid* inUSBSID,
 			HardSID4U* inHardSID4U,
+			HardSID4U* inHardSIDUPlay,
 			FlightRecorder* inFlightRecorder);
 		~ExecutionHandler();
 
@@ -137,13 +138,15 @@ namespace Emulation
 			RESID,
 			ASID,
 			USBSID,
-			HARDSID4U
+			HARDSID4U,
+			HARDSIDUPLAY
 		};
 
 		void SetOutputDevice(const OutputDevice device);
 		const OutputDevice GetOutputDevice() const;
 		USBSid* GetUSBSID() const { return m_USBSID; }
-		HardSID4U* GetHardSID4U() const { return m_HardSID4U; }
+		// The HardSID of the output device, nullptr for other devices
+		HardSID4U* GetHardSID(OutputDevice inDevice) const;
 
 	private:
 		enum class ActionType : int
@@ -260,6 +263,7 @@ namespace Emulation
 		ASid* m_ASID;
 		USBSid* m_USBSID;
 		HardSID4U* m_HardSID4U;
+		HardSID4U* m_HardSIDUPlay;
 
 		std::shared_ptr<Foundation::IMutex> m_Mutex;
 
