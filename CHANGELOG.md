@@ -1,7 +1,5 @@
 # Changelog
 
-Changes per release. New sections are generated with `make prepare_release` from squash-merged PR titles using the Added:/Changed:/Fixed:/Removed: convention, and can be hand-edited afterwards.
-
 ### Next release
 
 - Added: Native [USBSID-Pico](https://github.com/LouDnl/USBSID-Pico) output over
