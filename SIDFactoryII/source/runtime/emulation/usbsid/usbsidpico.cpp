@@ -105,6 +105,7 @@ namespace Emulation
 		: m_Manager(new USBSID_Manager())
 		, m_BoardsSelected(false)
 		, m_Reconnecting(false)
+		, m_ReopenFailed(false)
 		, m_ReconnectPoll(std::chrono::steady_clock::now())
 		, m_Active(false)
 		, m_IsOpen(false)
@@ -224,7 +225,7 @@ namespace Emulation
 		m_Reconnecting = false;
 
 		if (was_active)
-			SetActive(true);
+			Reactivate();
 	}
 
 
@@ -295,7 +296,7 @@ namespace Emulation
 			}
 
 			if (was_active)
-				SetActive(true);
+				Reactivate();
 
 			return sids;
 		}
@@ -360,7 +361,7 @@ namespace Emulation
 		m_BoardsSelected = true;
 
 		if (was_active)
-			SetActive(true);
+			Reactivate();
 	}
 
 	std::string USBSid::DescribeSID(const SIDInfo& inSID)
@@ -402,6 +403,15 @@ namespace Emulation
 			if (!was_active)
 				return Event::None;
 
+			m_Reconnecting = true;
+			m_ReconnectPoll = std::chrono::steady_clock::now();
+
+			return Event::Lost;
+		}
+
+		if (m_ReopenFailed)
+		{
+			m_ReopenFailed = false;
 			m_Reconnecting = true;
 			m_ReconnectPoll = std::chrono::steady_clock::now();
 
@@ -458,6 +468,7 @@ namespace Emulation
 
 			Resync();
 			m_Reconnecting = false;
+			m_ReopenFailed = false;
 			m_Active = true;
 		}
 		else
@@ -871,6 +882,24 @@ namespace Emulation
 		m_Targets.clear();
 		m_BoardStates.clear();
 		m_IsOpen = false;
+	}
+
+
+	// For an output in use that was closed for a moment. If its boards are gone by now, Update() reports the loss
+	void USBSid::Reactivate()
+	{
+		if (SetActive(true))
+			return;
+
+		Logging::instance().Warning("USBSID-Pico: could not be opened again");
+
+		// The boards that Open() tried, an empty serial stands for the first board
+		m_ReconnectSerials = m_SelectedBoards;
+
+		if (m_ReconnectSerials.empty())
+			m_ReconnectSerials.push_back(std::string());
+
+		m_ReopenFailed = true;
 	}
 
 

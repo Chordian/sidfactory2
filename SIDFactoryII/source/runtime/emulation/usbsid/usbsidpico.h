@@ -101,6 +101,7 @@ namespace Emulation
 		bool Open(bool inAllDetectedBoards = false);
 		bool OpenBoards(const std::vector<std::string>& inSerials);
 		void Close();
+		void Reactivate();
 		void CloseIfLost();
 		bool AreBoardsAttached(const std::vector<std::string>& inSerials) const;
 		void ApplyClockRate();
@@ -121,6 +122,7 @@ namespace Emulation
 
 		// Reconnect after a lost board
 		bool m_Reconnecting;
+		bool m_ReopenFailed;
 		std::vector<std::string> m_ReconnectSerials;
 		std::chrono::steady_clock::time_point m_ReconnectPoll;
 
