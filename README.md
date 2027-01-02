@@ -55,8 +55,8 @@ release](https://img.shields.io/github/commits-since/chordian/sidfactory2/releas
   hardware SIDs.
 - Added: Native HardSID 4U output over USB. (Thanks to Jonas Thulin for
   [reverse engineering the protocol](https://github.com/pjthulin/hardsid4u))
-- Added: Choose which USBSID-Pico boards (F2) and SIDs (F3) to play on in the
-  startup screen, or press Alt-Shift-O in the editor
+- Added: Choose the SIDs to play on with F3 in the startup screen or Alt-Shift-O
+  in the editor, and the USBSID-Pico boards with F2 in the startup screen
 - Added: If a USBSID-Pico is disconnected, the output changes to reSID until the
   board is back
 - Added: Config options `Playback.USBSID.Boards`, `Playback.USBSID.SIDs`,

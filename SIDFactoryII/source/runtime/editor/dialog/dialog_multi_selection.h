@@ -3,8 +3,14 @@
 #include "dialog_selection_list.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
+
+namespace Emulation
+{
+	class HardSID4U;
+}
 
 namespace Editor
 {
@@ -22,6 +28,9 @@ namespace Editor
 			std::function<void(const std::vector<bool>&)>&& inSelect,
 			std::function<void(void)>&& inCancel
 		);
+
+		// The SIDs of the HardSID 4U to play on, inConfirmed is called after the selection
+		static std::shared_ptr<DialogMultiSelection> CreateForHardSID4U(Emulation::HardSID4U* inHardSID4U, std::function<void(void)>&& inConfirmed);
 
 		bool ConsumeInput(const Foundation::Keyboard& inKeyboard, const Foundation::Mouse& inMouse) override;
 

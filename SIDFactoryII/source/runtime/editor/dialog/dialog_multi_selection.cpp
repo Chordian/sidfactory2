@@ -2,6 +2,9 @@
 
 #include "foundation/input/keyboard.h"
 #include "foundation/input/mouse.h"
+#include "runtime/emulation/hardsid/hardsid4u.h"
+
+#include <algorithm>
 
 namespace Editor
 {
@@ -26,6 +29,50 @@ namespace Editor
 		, m_SelectRowsFunction(inSelect)
 	{
 		m_Marked.resize(m_Labels.size(), false);
+	}
+
+
+	std::shared_ptr<DialogMultiSelection> DialogMultiSelection::CreateForHardSID4U(Emulation::HardSID4U* inHardSID4U, std::function<void(void)>&& inConfirmed)
+	{
+		const std::vector<unsigned int> sockets_in_use = inHardSID4U->GetSocketsInUse();
+
+		std::vector<std::string> labels;
+		std::vector<bool> marked;
+
+		for (unsigned int socket = 0; socket < Emulation::HardSID4UStream::SOCKET_COUNT; ++socket)
+		{
+			labels.push_back("SID " + std::to_string(socket + 1));
+			marked.push_back(std::find(sockets_in_use.begin(), sockets_in_use.end(), socket) != sockets_in_use.end());
+		}
+
+		const std::function<void(void)> confirmed = std::move(inConfirmed);
+
+		return std::make_shared<DialogMultiSelection>
+		(
+			60,
+			"HardSID 4U: SPACE marks SID, ENTER confirms",
+			labels,
+			marked,
+			[inHardSID4U, marked, confirmed](const std::vector<bool>& inRows)
+			{
+				// Without a change the default stays, it follows the number of SIDs of the tune
+				if (inRows != marked)
+				{
+					std::vector<unsigned int> sockets;
+
+					for (size_t i = 0; i < inRows.size(); ++i)
+					{
+						if (inRows[i])
+							sockets.push_back(static_cast<unsigned int>(i));
+					}
+
+					inHardSID4U->SelectSockets(sockets);
+				}
+
+				confirmed();
+			},
+			[]() {}
+		);
 	}
 
 

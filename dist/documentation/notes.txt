@@ -16,7 +16,7 @@ Context         Windows keys                macOS keys                  Purpose
 --------------------------------------------------------------------------------------------------------------------------------------
 STARTUP         F1                          F1                          Select MIDI output device for ASID protocol
                 F2                          F2                          Select USBSID-Pico board(s), if more than one is connected
-                F3                          F3                          Select the SID(s) on the USBSID-Pico board(s) to play on
+                F3                          F3                          Select the SID(s) to play on (USBSID-Pico or HardSID 4U)
                 F10                         F10                         Load SF2 song or driver
                 Space                       Space                       Enter the main editor
 --------------------------------------------------------------------------------------------------------------------------------------

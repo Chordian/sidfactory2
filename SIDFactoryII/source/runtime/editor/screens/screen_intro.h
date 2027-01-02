@@ -12,6 +12,8 @@ class RtMidiOut;
 
 namespace Emulation
 {
+	class ExecutionHandler;
+	class HardSID4U;
 	class USBSid;
 }
 
@@ -28,7 +30,7 @@ namespace Editor
 			DisplayState& inDisplayState,
 			Utility::KeyHookStore& inKeyHookStore,
 			RtMidiOut* inRtMidiOut,
-			Emulation::USBSid* inUSBSID,
+			Emulation::ExecutionHandler* inExecutionHandler,
 			std::shared_ptr<DriverInfo>& inDriverInfo,
 			std::function<void(void)> inExitScreenCallback,
 			std::function<void(void)> inExitScreenToLoadCallback
@@ -46,15 +48,24 @@ namespace Editor
 	private:
 		bool TryStartDialogForMidiOutDeviceSelection();
 		bool TryStartDialogForUSBSIDBoardSelection();
-		bool TryStartDialogForUSBSIDSIDSelection();
+		void StartDialogForSIDSelection();
+		void StartDialogForUSBSIDSIDSelection();
+		void StartDialogForHardSID4USIDSelection();
+
+		// Play on the device that the SIDs were chosen for
+		void SwitchOutputToUSBSID();
+		void SwitchOutputToHardSID4U();
+
+		void PrintDeviceInfo();
 
 		void PrintCenteredText(int inY, const std::string& inText);
 		Foundation::Image* CreateImageFromPNGData(const void* inData, int inDataSize);
 
 		bool m_AddMidiPortSelectionOption;
 		bool m_AddUSBSIDBoardSelectionOption;
-		bool m_AddUSBSIDSIDSelectionOption;
 		bool m_StartUSBSIDBoardSelection;
+		size_t m_USBSIDBoardCount;
+		bool m_HardSID4UConnected;
 
 		std::function<void(void)> m_ExitScreenCallback;
 		std::function<void(void)> m_ExitScreenToLoadCallback;
@@ -62,6 +73,8 @@ namespace Editor
 
 		Foundation::Image* m_Logo;
 		RtMidiOut* m_RtMidiOut;
+		Emulation::ExecutionHandler* m_ExecutionHandler;
 		Emulation::USBSid* m_USBSID;
+		Emulation::HardSID4U* m_HardSID4U;
 	};
 }

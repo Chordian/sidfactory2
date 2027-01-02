@@ -123,6 +123,7 @@ namespace Editor
 		void DoUSBSIDDialog();
 		void UpdateUSBSID();
 		void DoHardSID4UDialog();
+		void ShowSIDsInUse();
 		void UpdateHardSID4U();
 		void DoClearAllMuteState();
 		void DoRestoreMuteState();

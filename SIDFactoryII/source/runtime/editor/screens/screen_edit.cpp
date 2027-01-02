@@ -645,6 +645,10 @@ namespace Editor
 		// A manual choice stays when a lost board returns
 		m_USBSIDAutoFallback = false;
 
+		// Do not leave the SIDs in use on display for another output
+		if (current_device == ExecutionHandler::OutputDevice::HARDSID4U || current_device == ExecutionHandler::OutputDevice::USBSID)
+			m_StatusBar->SetText("", 1, false);
+
 		// Step to the first following device that accepts the switch, reSID always does
 		ExecutionHandler::OutputDevice device = current_device;
 
@@ -661,8 +665,9 @@ namespace Editor
 			{
 				const std::string& open_error = m_ExecutionHandler->GetHardSID4U()->GetOpenError();
 
+				// Replaces a message that is still on display
 				if (!open_error.empty())
-					SetStatusBarMessage(" " + open_error, 5000);
+					m_StatusBar->SetText(" " + open_error, 5000, false);
 			}
 		}
 
@@ -671,6 +676,7 @@ namespace Editor
 			this->SendASIDinformation();
 		}
 
+		ShowSIDsInUse();
 	}
 
 
@@ -690,7 +696,8 @@ namespace Editor
 
 			m_ExecutionHandler->SetOutputDevice(ExecutionHandler::OutputDevice::RESID);
 			m_USBSIDAutoFallback = true;
-			SetStatusBarMessage(" USBSID-Pico disconnected, output set to reSID", 5000);
+			// Replaces the SIDs in use, if these are still on display
+			m_StatusBar->SetText(" USBSID-Pico disconnected, output set to reSID", 5000, false);
 			break;
 
 		case Emulation::USBSid::Event::Reconnected:
@@ -705,9 +712,9 @@ namespace Editor
 
 			m_USBSIDAutoFallback = false;
 
-			SetStatusBarMessage(m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::USBSID
+			m_StatusBar->SetText(m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::USBSID
 				? " USBSID-Pico reconnected, output set to USBSID-Pico"
-				: " USBSID-Pico reconnected", 5000);
+				: " USBSID-Pico reconnected", 5000, false);
 			break;
 
 		default:
@@ -732,9 +739,10 @@ namespace Editor
 			DoStop();
 
 		m_ExecutionHandler->SetOutputDevice(ExecutionHandler::OutputDevice::RESID);
-		SetStatusBarMessage(event == Emulation::HardSID4U::Event::Lost
+		// Replaces the SIDs in use, if these are still on display
+		m_StatusBar->SetText(event == Emulation::HardSID4U::Event::Lost
 			? " HardSID 4U disconnected, output set to reSID"
-			: " HardSID 4U stopped, switch it off and on", 5000);
+			: " HardSID 4U stopped, switch it off and on", 5000, false);
 	}
 
 
@@ -748,6 +756,55 @@ namespace Editor
 	}
 
 
+	// Of the output in use, if it plays on real SIDs. The HardSID can not tell which sockets have a SID,
+	// an empty one stays silent
+	void ScreenEdit::ShowSIDsInUse()
+	{
+		std::vector<int> sids;
+		int board_count = 1;
+
+		if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::HARDSID4U)
+		{
+			for (const unsigned int socket : m_ExecutionHandler->GetHardSID4U()->GetSocketsInUse())
+				sids.push_back(static_cast<int>(socket) + 1);
+		}
+		else if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::USBSID)
+		{
+			int last_board = 0;
+			board_count = 0;
+
+			// Sorted by board
+			for (const auto& board_and_sid : m_ExecutionHandler->GetUSBSID()->GetSIDsInUse())
+			{
+				if (board_and_sid.first != last_board)
+					++board_count;
+
+				last_board = board_and_sid.first;
+				sids.push_back(board_and_sid.second);
+			}
+		}
+
+		if (sids.empty())
+			return;
+
+		std::string text;
+
+		// The SIDs are numbered per board, and there is no room to name the boards as well
+		if (board_count > 1)
+			text = " " + std::to_string(sids.size()) + " SIDs on " + std::to_string(board_count) + " boards";
+		else
+		{
+			text = sids.size() == 1 ? " SID " : " SIDs ";
+
+			for (size_t i = 0; i < sids.size(); ++i)
+				text += (i == 0 ? "" : ", ") + std::to_string(sids[i]);
+		}
+
+		// Also shown over the message of a tune that was just loaded
+		m_StatusBar->SetText(text + " in use, Shift+Alt+O to change", 4000, false);
+	}
+
+
 	void ScreenEdit::DoHardSID4UDialog()
 	{
 		Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID4U();
@@ -755,39 +812,7 @@ namespace Editor
 		if (hardsid == nullptr || m_ComponentsManager->IsDisplayingDialog())
 			return;
 
-		const std::vector<unsigned int> sockets_in_use = hardsid->GetSocketsInUse();
-
-		std::vector<std::string> labels;
-		std::vector<bool> marked;
-
-		for (unsigned int socket = 0; socket < Emulation::HardSID4UStream::SOCKET_COUNT; ++socket)
-		{
-			labels.push_back("SID " + std::to_string(socket + 1));
-			marked.push_back(std::find(sockets_in_use.begin(), sockets_in_use.end(), socket) != sockets_in_use.end());
-		}
-
-		m_ComponentsManager->StartDialog(
-			std::make_shared<DialogMultiSelection>
-			(
-				60,
-				"HardSID 4U: SPACE marks SID, ENTER confirms",
-				labels,
-				marked,
-				[hardsid](const std::vector<bool>& inRows)
-				{
-					std::vector<unsigned int> sockets;
-
-					for (size_t i = 0; i < inRows.size(); ++i)
-					{
-						if (inRows[i])
-							sockets.push_back(static_cast<unsigned int>(i));
-					}
-
-					hardsid->SelectSockets(sockets);
-				},
-				[]() {}
-			)
-		);
+		m_ComponentsManager->StartDialog(DialogMultiSelection::CreateForHardSID4U(hardsid, [this]() { ShowSIDsInUse(); }));
 	}
 
 
@@ -837,6 +862,7 @@ namespace Editor
 					}
 
 					usbsid->SelectSIDs(selection);
+					ShowSIDsInUse();
 				},
 				[]() {}
 			)

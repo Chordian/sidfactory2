@@ -114,6 +114,14 @@ namespace Emulation
 #endif
 		}
 
+		bool IsHardSID4U(libusb_device* inDevice)
+		{
+			libusb_device_descriptor descriptor;
+
+			return libusb_get_device_descriptor(inDevice, &descriptor) == 0
+				&& descriptor.idVendor == VENDOR_ID && descriptor.idProduct == PRODUCT_ID;
+		}
+
 		// "1,3" to { 0, 2 }
 		std::vector<unsigned int> ParseSockets(const std::string& inList)
 		{
@@ -180,6 +188,29 @@ namespace Emulation
 		Close();
 
 		return failure;
+	}
+
+
+	bool HardSID4U::IsConnected()
+	{
+		libusb_context* context = nullptr;
+
+		if (libusb_init(&context) != 0)
+			return false;
+
+		libusb_device** devices = nullptr;
+		const ssize_t device_count = libusb_get_device_list(context, &devices);
+		bool connected = false;
+
+		for (ssize_t i = 0; i < device_count && !connected; ++i)
+			connected = IsHardSID4U(devices[i]);
+
+		if (device_count >= 0)
+			libusb_free_device_list(devices, 1);
+
+		libusb_exit(context);
+
+		return connected;
 	}
 
 
@@ -556,12 +587,7 @@ namespace Emulation
 
 		for (ssize_t i = 0; i < device_count && m_Handle == nullptr; ++i)
 		{
-			libusb_device_descriptor descriptor;
-
-			if (libusb_get_device_descriptor(devices[i], &descriptor) != 0)
-				continue;
-
-			if (descriptor.idVendor == VENDOR_ID && descriptor.idProduct == PRODUCT_ID)
+			if (IsHardSID4U(devices[i]))
 			{
 				if (!safe)
 				{

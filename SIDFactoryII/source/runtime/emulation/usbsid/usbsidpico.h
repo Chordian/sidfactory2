@@ -53,6 +53,9 @@ namespace Emulation
 		void SelectSIDs(const std::vector<SIDInfo>& inSIDs);
 		static std::string DescribeSID(const SIDInfo& inSID);
 
+		// Board and SID number of every SID that receives the writes, both 1 based and sorted
+		std::vector<std::pair<int, int>> GetSIDsInUse();
+
 		// Main thread: close a lost output, open it again once its boards are back
 		Event Update();
 

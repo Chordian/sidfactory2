@@ -32,7 +32,7 @@ functions behind the keys, please consult the manual.
 | ------------- | --------------------------------- |
 | <kbd>F1</kbd> | Select MIDI device for ASID       |
 | <kbd>F2</kbd> | Select USBSID-Pico boards         |
-| <kbd>F3</kbd> | Select SIDs on USBSID-Pico boards |
+| <kbd>F3</kbd> | Select USBSID/HardSID 4U SIDs     |
 
 ## File menu
 

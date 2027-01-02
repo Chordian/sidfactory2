@@ -51,6 +51,9 @@ namespace Emulation
 		// Main thread: close the output after a failure
 		Event Update();
 
+		// Whether a HardSID 4U is connected. Only looks for it, other software can keep using it
+		static bool IsConnected();
+
 		// Why the last activation failed, empty if no device is attached
 		const std::string& GetOpenError() const { return m_OpenError; }
 

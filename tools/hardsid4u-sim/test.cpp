@@ -415,6 +415,7 @@ namespace
 		Feed(ioOutput, 0.3);
 		HardSID4USim::SetAttached(false);
 		Check(FeedUntilEvent(ioOutput) == HardSID4U::Event::Lost, "unplugging is reported");
+		Check(!HardSID4U::IsConnected(), "an unplugged device is not detected");
 		Check(!ioOutput.SetActive(true) && ioOutput.GetOpenError().empty(), "without a device it stays closed, without an error");
 		HardSID4USim::SetAttached(true);
 		Check(ioOutput.SetActive(true), "opens once it is plugged in again");
@@ -469,6 +470,7 @@ int main()
 
 	HardSID4U output;
 
+	Check(HardSID4U::IsConnected(), "detected before it is opened");
 	Check(output.SetActive(true), "opens");
 	CheckReset();
 

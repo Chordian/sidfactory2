@@ -189,7 +189,7 @@ namespace Editor
 			m_DisplayState,
 			m_KeyHookSetup.GetKeyHookStore(),
 			m_RtMidiOut,
-			m_USBSID,
+			m_ExecutionHandler,
 			m_DriverInfo,
 			[&]()
 			{ OnExitIntroScreen(); },

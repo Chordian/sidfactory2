@@ -22,8 +22,9 @@ From the root folder of the repository (add `PLATFORM=MACOS` on macOS):
     make hardsid4u-sim
     cd artifacts && ./SIDFactoryII_hardsid4u_sim
 
-Press Alt+O until the status bar shows `Output: HardSID 4U`, Shift+Alt+O selects the sockets. No other USB
-device is visible in this build, a USBSID-Pico is not found.
+Press F3 on the startup screen to choose the sockets and switch to the simulated device. In the editor
+Alt+O changes the output and Shift+Alt+O the sockets. No other USB device is visible in this build, a
+USBSID-Pico is not found.
 
 Trigger a failure from another terminal, the same command again repairs it:
 
