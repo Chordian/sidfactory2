@@ -1,5 +1,7 @@
 #pragma once
 
+#include "runtime/emulation/hardwaresid.h"
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -13,7 +15,7 @@ class USBSID_Manager;
 
 namespace Emulation
 {
-	class USBSid
+	class USBSid : public HardwareSID
 	{
 	public:
 		struct SIDInfo
@@ -51,32 +53,35 @@ namespace Emulation
 		void SelectSIDs(const std::vector<SIDInfo>& inSIDs);
 		static std::string DescribeSID(const SIDInfo& inSID);
 
+		// Board and SID number of every SID that receives the writes, both 1 based and sorted
+		std::vector<std::pair<int, int>> GetSIDsInUse();
+
 		// Main thread: close a lost output, open it again once its boards are back
 		Event Update();
 
 		// Output control
-		bool SetActive(bool inActive);
+		bool SetActive(bool inActive) override;
 		bool IsActive() const { return m_Active; }
 		bool IsOpen() const { return m_IsOpen; }
-		void SetPAL(bool inPAL);
+		void SetPAL(bool inPAL) override;
 
 		// Number of SIDs the tune plays on. Target n receives tune SID n modulo this count
-		void SetSIDCount(unsigned int inSIDCount);
+		void SetSIDCount(unsigned int inSIDCount) override;
 
 		// Restart the write timeline on the first following write
-		void Resync();
+		void Resync() override;
 		// Zero all SID registers
-		void Silence();
+		void Silence() override;
 
 		// Number of frames to feed to keep up with the wall clock.
 		// inCallbackPeriod: audio callback period in seconds, sets most frames per call
-		unsigned int FramesDue(unsigned int inCyclesInFrame, double inCallbackPeriod);
+		unsigned int FramesDue(unsigned int inCyclesInFrame, double inCallbackPeriod) override;
 
 		// Frame feed, cycles count from the start of the frame
-		void BeginFrame();
-		void Write(unsigned int inSID, unsigned char inSidReg, unsigned char inData, int inCycle);
-		void EndFrame(unsigned int inCyclesInFrame);
-		void Flush();
+		void BeginFrame() override;
+		void Write(unsigned int inSID, unsigned char inSidReg, unsigned char inData, int inCycle) override;
+		void EndFrame(unsigned int inCyclesInFrame) override;
+		void Flush() override;
 
 	private:
 		struct Target

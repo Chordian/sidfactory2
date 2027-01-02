@@ -51,18 +51,23 @@ release](https://img.shields.io/github/commits-since/chordian/sidfactory2/releas
 ### Next release
 
 - Added: Native [USBSID-Pico](https://github.com/LouDnl/USBSID-Pico) output over
-  USB, with cycle exact timing. Press Alt-o to switch between reSID, ASID and
-  USBSID-Pico.
-- Added: Choose which USBSID-Pico boards (F2) and SIDs (F3) to play on in the
-  startup screen, or press Alt-Shift-o in the editor
+  USB, with cycle exact timing. Press Alt-O to switch between software and
+  hardware SIDs.
+- Added: Native HardSID 4U output over USB. (Thanks to Jonas Thulin for
+  [reverse engineering the protocol](https://github.com/pjthulin/hardsid4u))
+- Added: Choose the SIDs to play on with F3 in the startup screen or Alt-Shift-O
+  in the editor, and the USBSID-Pico boards with F2 in the startup screen
 - Added: If a USBSID-Pico is disconnected, the output changes to reSID until the
   board is back
 - Added: Config options `Playback.USBSID.Boards`, `Playback.USBSID.SIDs`,
   `Playback.USBSID.AllSIDs` and `Playback.USBSID.LeadTime`
+- Added: Config options `Playback.HardSID4U.Sockets` and
+  `Playback.HardSID4U.LeadTime`
 - Added: Drivers for 2, 3 and 4 SIDs, based on driver 11.05:
   `sf2driver11_05_2sid.prg`, `sf2driver11_05_3sid.prg` and
   `sf2driver11_05_4sid.prg`. The SIDs are at $D400, $D420, $D440 and $D460. They
-  play with reSID, USBSID-Pico and ASID (if the device supports multiple SIDs).
+  play with reSID, USBSID-Pico, HardSID 4U and ASID (if the device supports
+  multiple SIDs).
 - Added: The window widens to fit the extra tracks. Ctrl-F12 changes the width,
   config option `Window.Width` sets the minimum.
 - Added: Mute the extra tracks with Ctrl-4 to Ctrl-9 (track 4 to 9) and

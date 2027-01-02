@@ -29,3 +29,6 @@
 
 /* Enable GNU extensions. */
 #define _GNU_SOURCE 1
+
+/* SID Factory II: marks the patched copy, see README.md */
+#define LIBUSB_RC "-sf2"

@@ -400,7 +400,7 @@
     <ClCompile Include="source\runtime\editor\dialog\dialog_optimize.cpp" />
     <ClCompile Include="source\runtime\editor\dialog\dialog_packing_options.cpp" />
     <ClCompile Include="source\runtime\editor\dialog\dialog_selection_list.cpp" />
-    <ClCompile Include="source\runtime\editor\dialog\dialog_usbsid_boards.cpp" />
+    <ClCompile Include="source\runtime\editor\dialog\dialog_multi_selection.cpp" />
     <ClCompile Include="source\runtime\editor\dialog\dialog_sid_file_info.cpp" />
     <ClCompile Include="source\runtime\editor\dialog\dialog_songs.cpp" />
     <ClCompile Include="source\runtime\editor\dialog\dialog_text_input.cpp" />
@@ -442,6 +442,10 @@
     <ClCompile Include="source\runtime\emulation\usbsid\usbsidpico.cpp">
       <AdditionalIncludeDirectories>..\libs\usbsid-windows;..\libs\libusb\libusb;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <ClCompile Include="source\runtime\emulation\hardsid\hardsid4u.cpp">
+      <AdditionalIncludeDirectories>..\libs\libusb\libusb;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="source\runtime\emulation\hardsid\hardsid4u_stream.cpp" />
     <ClCompile Include="source\runtime\emulation\cpuframecapture.cpp" />
     <ClCompile Include="source\runtime\emulation\cpumemory.cpp" />
     <ClCompile Include="source\runtime\emulation\cpumos6510.cpp" />
@@ -669,7 +673,7 @@
     <ClInclude Include="source\runtime\editor\dialog\dialog_optimize.h" />
     <ClInclude Include="source\runtime\editor\dialog\dialog_packing_options.h" />
     <ClInclude Include="source\runtime\editor\dialog\dialog_selection_list.h" />
-    <ClInclude Include="source\runtime\editor\dialog\dialog_usbsid_boards.h" />
+    <ClInclude Include="source\runtime\editor\dialog\dialog_multi_selection.h" />
     <ClInclude Include="source\runtime\editor\dialog\dialog_sid_file_info.h" />
     <ClInclude Include="source\runtime\editor\dialog\dialog_songs.h" />
     <ClInclude Include="source\runtime\editor\dialog\dialog_text_input.h" />
@@ -717,6 +721,9 @@
     <ClInclude Include="source\runtime\editor\visualizer_components\vizualizer_component_emulation_state.h" />
     <ClInclude Include="source\runtime\emulation\asid\asid.h" />
     <ClInclude Include="source\runtime\emulation\usbsid\usbsidpico.h" />
+    <ClInclude Include="source\runtime\emulation\hardwaresid.h" />
+    <ClInclude Include="source\runtime\emulation\hardsid\hardsid4u.h" />
+    <ClInclude Include="source\runtime\emulation\hardsid\hardsid4u_stream.h" />
     <ClInclude Include="source\libraries\usbsid\USBSID.h" />
     <ClInclude Include="source\libraries\usbsid\USBSID_Manager.h" />
     <ClInclude Include="source\libraries\usbsid\usbsid_protocol.h" />

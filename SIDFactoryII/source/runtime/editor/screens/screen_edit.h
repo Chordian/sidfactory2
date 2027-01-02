@@ -119,8 +119,12 @@ namespace Editor
 		void DoStop();
 		void DoToggleMute(unsigned int inChannel);
 		void DoToggleOutputDevice();
+		void DoSIDSelectionDialog();
 		void DoUSBSIDDialog();
 		void UpdateUSBSID();
+		void DoHardSID4UDialog();
+		void ShowSIDsInUse();
+		void UpdateHardSID4U();
 		void DoClearAllMuteState();
 		void DoRestoreMuteState();
 		void DoMoveToEventPositionOfSelectedMarker();

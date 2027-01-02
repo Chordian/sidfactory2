@@ -3,18 +3,24 @@
 #include "dialog_selection_list.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
+
+namespace Emulation
+{
+	class HardSID4U;
+}
 
 namespace Editor
 {
 	// List with multi selection: SPACE marks a row, ENTER confirms.
 	// With no row marked, ENTER selects the row under the cursor.
-	// Used for the USBSID-Pico board list and SID list.
-	class DialogUSBSIDSelection final : public DialogSelectionList
+	// Used for the USBSID-Pico board list and SID list, and the SID list of the HardSID 4U.
+	class DialogMultiSelection final : public DialogSelectionList
 	{
 	public:
-		DialogUSBSIDSelection(
+		DialogMultiSelection(
 			int inWidth,
 			const std::string& inCaption,
 			const std::vector<std::string>& inLabels,
@@ -22,6 +28,9 @@ namespace Editor
 			std::function<void(const std::vector<bool>&)>&& inSelect,
 			std::function<void(void)>&& inCancel
 		);
+
+		// The SIDs of the HardSID 4U to play on, inConfirmed is called after the selection
+		static std::shared_ptr<DialogMultiSelection> CreateForHardSID4U(Emulation::HardSID4U* inHardSID4U, std::function<void(void)>&& inConfirmed);
 
 		bool ConsumeInput(const Foundation::Keyboard& inKeyboard, const Foundation::Mouse& inMouse) override;
 

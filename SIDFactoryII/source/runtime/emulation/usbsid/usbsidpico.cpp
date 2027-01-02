@@ -333,6 +333,22 @@ namespace Emulation
 	}
 
 
+	std::vector<std::pair<int, int>> USBSid::GetSIDsInUse()
+	{
+		std::lock_guard<std::mutex> lock(m_Mutex);
+
+		std::vector<std::pair<int, int>> sids;
+
+		for (const Target& target : m_Targets)
+			sids.push_back({ static_cast<int>(target.m_Board) + 1, static_cast<int>(target.m_RegisterBase) / 0x20 + 1 });
+
+		std::sort(sids.begin(), sids.end());
+		sids.erase(std::unique(sids.begin(), sids.end()), sids.end());
+
+		return sids;
+	}
+
+
 	void USBSid::SelectSIDs(const std::vector<SIDInfo>& inSIDs)
 	{
 		const bool was_active = m_Active;

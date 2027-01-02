@@ -34,7 +34,7 @@
 #include "runtime/editor/dialog/dialog_optimize.h"
 #include "runtime/editor/dialog/dialog_packing_options.h"
 #include "runtime/editor/dialog/dialog_text_input.h"
-#include "runtime/editor/dialog/dialog_usbsid_boards.h"
+#include "runtime/editor/dialog/dialog_multi_selection.h"
 #include "runtime/editor/screens/statusbar/status_bar_edit.h"
 #include "runtime/editor/overlays/overlay_flightrecorder.h"
 #include "runtime/editor/datacopy/copypaste.h"
@@ -43,6 +43,7 @@
 #include "runtime/emulation/sid/sidproxy.h"
 #include "runtime/emulation/sid/sidproxydefines.h"
 #include "runtime/emulation/usbsid/usbsidpico.h"
+#include "runtime/emulation/hardsid/hardsid4u.h"
 #include "runtime/execution/executionhandler.h"
 
 #include "utils/delegate.h"
@@ -398,6 +399,7 @@ namespace Editor
 		m_ComponentsManager->Update(inDeltaTick, m_CPUMemory);
 
 		UpdateUSBSID();
+		UpdateHardSID4U();
 
 		// Update play timer
 		const bool is_playing = m_DriverState.GetPlayState() == Editor::DriverState::PlayState::Playing;
@@ -626,7 +628,8 @@ namespace Editor
 		{
 			ExecutionHandler::OutputDevice::RESID,
 			ExecutionHandler::OutputDevice::ASID,
-			ExecutionHandler::OutputDevice::USBSID
+			ExecutionHandler::OutputDevice::USBSID,
+			ExecutionHandler::OutputDevice::HARDSID4U
 		};
 		const int device_count = static_cast<int>(sizeof(device_order) / sizeof(device_order[0]));
 
@@ -642,6 +645,10 @@ namespace Editor
 		// A manual choice stays when a lost board returns
 		m_USBSIDAutoFallback = false;
 
+		// Do not leave the SIDs in use on display for another output
+		if (current_device == ExecutionHandler::OutputDevice::HARDSID4U || current_device == ExecutionHandler::OutputDevice::USBSID)
+			m_StatusBar->SetText("", 1, false);
+
 		// Step to the first following device that accepts the switch, reSID always does
 		ExecutionHandler::OutputDevice device = current_device;
 
@@ -652,6 +659,16 @@ namespace Editor
 
 			if (m_ExecutionHandler->GetOutputDevice() == device)
 				break;
+
+			// A HardSID that is attached but does not work needs a hand of the user
+			if (device == ExecutionHandler::OutputDevice::HARDSID4U && m_ExecutionHandler->GetHardSID4U() != nullptr)
+			{
+				const std::string& open_error = m_ExecutionHandler->GetHardSID4U()->GetOpenError();
+
+				// Replaces a message that is still on display
+				if (!open_error.empty())
+					m_StatusBar->SetText(" " + open_error, 5000, false);
+			}
 		}
 
 		if (device == ExecutionHandler::OutputDevice::ASID)
@@ -659,6 +676,7 @@ namespace Editor
 			this->SendASIDinformation();
 		}
 
+		ShowSIDsInUse();
 	}
 
 
@@ -678,7 +696,8 @@ namespace Editor
 
 			m_ExecutionHandler->SetOutputDevice(ExecutionHandler::OutputDevice::RESID);
 			m_USBSIDAutoFallback = true;
-			SetStatusBarMessage(" USBSID-Pico disconnected, output set to reSID", 5000);
+			// Replaces the SIDs in use, if these are still on display
+			m_StatusBar->SetText(" USBSID-Pico disconnected, output set to reSID", 5000, false);
 			break;
 
 		case Emulation::USBSid::Event::Reconnected:
@@ -693,14 +712,107 @@ namespace Editor
 
 			m_USBSIDAutoFallback = false;
 
-			SetStatusBarMessage(m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::USBSID
+			m_StatusBar->SetText(m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::USBSID
 				? " USBSID-Pico reconnected, output set to USBSID-Pico"
-				: " USBSID-Pico reconnected", 5000);
+				: " USBSID-Pico reconnected", 5000, false);
 			break;
 
 		default:
 			break;
 		}
+	}
+
+
+	void ScreenEdit::UpdateHardSID4U()
+	{
+		Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID4U();
+
+		if (hardsid == nullptr)
+			return;
+
+		const Emulation::HardSID4U::Event event = hardsid->Update();
+
+		if (event == Emulation::HardSID4U::Event::None)
+			return;
+
+		if (IsPlaying())
+			DoStop();
+
+		m_ExecutionHandler->SetOutputDevice(ExecutionHandler::OutputDevice::RESID);
+		// Replaces the SIDs in use, if these are still on display
+		m_StatusBar->SetText(event == Emulation::HardSID4U::Event::Lost
+			? " HardSID 4U disconnected, output set to reSID"
+			: " HardSID 4U stopped, switch it off and on", 5000, false);
+	}
+
+
+	// The SID selection of the output in use, that of the USBSID-Pico for all other outputs
+	void ScreenEdit::DoSIDSelectionDialog()
+	{
+		if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::HARDSID4U)
+			DoHardSID4UDialog();
+		else
+			DoUSBSIDDialog();
+	}
+
+
+	// Of the output in use, if it plays on real SIDs. The HardSID can not tell which sockets have a SID,
+	// an empty one stays silent
+	void ScreenEdit::ShowSIDsInUse()
+	{
+		std::vector<int> sids;
+		int board_count = 1;
+
+		if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::HARDSID4U)
+		{
+			for (const unsigned int socket : m_ExecutionHandler->GetHardSID4U()->GetSocketsInUse())
+				sids.push_back(static_cast<int>(socket) + 1);
+		}
+		else if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::USBSID)
+		{
+			int last_board = 0;
+			board_count = 0;
+
+			// Sorted by board
+			for (const auto& board_and_sid : m_ExecutionHandler->GetUSBSID()->GetSIDsInUse())
+			{
+				if (board_and_sid.first != last_board)
+					++board_count;
+
+				last_board = board_and_sid.first;
+				sids.push_back(board_and_sid.second);
+			}
+		}
+
+		if (sids.empty())
+			return;
+
+		std::string text;
+
+		// The SIDs are numbered per board, and there is no room to name the boards as well
+		if (board_count > 1)
+			text = " " + std::to_string(sids.size()) + " SIDs on " + std::to_string(board_count) + " boards";
+		else
+		{
+			text = sids.size() == 1 ? " SID " : " SIDs ";
+
+			for (size_t i = 0; i < sids.size(); ++i)
+				text += (i == 0 ? "" : ", ") + std::to_string(sids[i]);
+		}
+
+		// Also shown over the message of a tune that was just loaded
+		m_StatusBar->SetText(text + " in use, Shift+Alt+O to change", 4000, false);
+	}
+
+
+	void ScreenEdit::DoHardSID4UDialog()
+	{
+		Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID4U();
+
+		if (hardsid == nullptr || m_ComponentsManager->IsDisplayingDialog())
+			return;
+
+		m_ComponentsManager->StartDialog(DialogMultiSelection::CreateForHardSID4U(hardsid, [this]() { ShowSIDsInUse(); }));
 	}
 
 
@@ -733,7 +845,7 @@ namespace Editor
 		}
 
 		m_ComponentsManager->StartDialog(
-			std::make_shared<DialogUSBSIDSelection>
+			std::make_shared<DialogMultiSelection>
 			(
 				60,
 				"USBSID-Pico: SPACE marks SID, ENTER confirms",
@@ -750,6 +862,7 @@ namespace Editor
 					}
 
 					usbsid->SelectSIDs(selection);
+					ShowSIDsInUse();
 				},
 				[]() {}
 			)
@@ -2200,7 +2313,7 @@ namespace Editor
 
 		m_KeyHooks.push_back({ "Key.ScreenEdit.OpenUSBSIDDialog", m_KeyHookStore, [&]()
 		{
-			DoUSBSIDDialog();
+			DoSIDSelectionDialog();
 			return true;
 		}});
 

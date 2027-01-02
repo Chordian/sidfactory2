@@ -32,12 +32,12 @@ namespace Editor
 		, m_ExecutionHandler(inExecutionHandler)
 	{
 		m_TextSectionOctave = std::make_shared<TextSection>(12, inOctaveMousePressCallback);
-		m_TextSectionSharpFlat = std::make_shared<TextSection>(15, inSharpFlatMousePressCallback);
+		m_TextSectionSharpFlat = std::make_shared<TextSection>(13, inSharpFlatMousePressCallback);
 		m_TextSectionSID = std::make_shared<TextSection>(19, inSIDMousePressCallback);
 		m_TextSectionPan = std::make_shared<TextSection>(14, inPanMousePressCallback);
 		m_TextSectionContextHighlight = std::make_shared<TextSection>(18, inContextHighlightMousePressCallback);
 		m_TextSectionFollowPlay = std::make_shared<TextSection>(15, inFollowPlayerMousePressCallback);
-		m_TextSectionOutputDevice = std::make_shared<TextSection>(17, inOutputDevicePressCallback);
+		m_TextSectionOutputDevice = std::make_shared<TextSection>(19, inOutputDevicePressCallback);
 
 		m_TextSectionList.push_back(m_TextSectionOctave);
 		m_TextSectionList.push_back(m_TextSectionSharpFlat);
@@ -109,6 +109,8 @@ namespace Editor
 				output_device_string = "ASID";
 			else if (outputDevice == Emulation::ExecutionHandler::OutputDevice::USBSID)
 				output_device_string = "USBSID";
+			else if (outputDevice == Emulation::ExecutionHandler::OutputDevice::HARDSID4U)
+				output_device_string = "HardSID 4U";
 			m_TextSectionOutputDevice->SetText("Output: " + output_device_string);
 			m_CachedOutputDevice = outputDevice;
 			m_NeedRefresh = true;

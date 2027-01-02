@@ -75,7 +75,7 @@ LINKER_FLAGS=\
 	$(CC) $(CC_FLAGS) -MMD -MP -c $< -o $@
 
 # Rule to compile vendored libusb as C
-$(LIBUSB_ROOT)/%.o: $(LIBUSB_ROOT)/%.c
+$(LIBUSB_ROOT)/%.o: $(LIBUSB_ROOT)/%.c $(LIBUSB_ROOT)/Xcode/config.h
 	clang -target $(TARGET) -O2 -I$(LIBUSB_ROOT)/Xcode -I$(LIBUSB_ROOT)/libusb -c $< -o $@
 
 # Rule to compile .o from .c
@@ -152,6 +152,7 @@ $(DMG_CONTENTS): $(APP) $(EXE_SF2C) $(ARTIFACTS_FOLDER)/keys.html
 	mv $(APP) $(DMG_CONTENTS)
 	cp -r $(DOCS)/ $(DMG_CONTENTS)/$(APP_NAME)/documentation
 	cp $(PROJECT_ROOT)/COPYING $(DMG_CONTENTS)
+	cp $(SOURCE)/runtime/emulation/hardsid/LICENSE-hardsid4u $(DMG_CONTENTS)
 	mv $(ARTIFACTS_FOLDER)/keys.html $(DMG_CONTENTS)/$(APP_NAME)/documentation
 	cp -r Install.txt $(DMG_CONTENTS)
 	cp -r $(PROJECT_ROOT)/music/ ${DMG_CONTENTS}/$(APP_NAME)/music
