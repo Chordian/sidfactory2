@@ -24,15 +24,17 @@ for category in Added Changed Fixed Removed; do
   fi
 done
 
+# Sections, once written, are never touched: if a section with today's header
+# exists (tolerating trailing whitespace or CRLF line endings), change nothing.
+if [ -f CHANGELOG.md ] && grep -qE "^### Build $(date +%Y%m%d)[[:space:]]*\r?$" CHANGELOG.md; then
+  echo "Section for today already exists in CHANGELOG.md; leaving it untouched."
+  exit 0
+fi
+
 count=$(grep -c . <<<"$entries" || true)
 if [ "$count" -eq 0 ]; then
   echo "error: no changelog entries since $tag" >&2
   exit 1
-fi
-
-if [ -f CHANGELOG.md ] && grep -q "^### Build $(date +%Y%m%d)\$" CHANGELOG.md; then
-  echo "Section for today already exists in CHANGELOG.md; leaving it untouched."
-  exit 0
 fi
 
 section="### Build $(date +%Y%m%d)"$'\n\n'"$section"

@@ -54,6 +54,34 @@ summary() {
   [ "$FAIL" -eq 0 ]
 }
 
+test_same_day_rerun_after_tagging() {
+  fixture
+  commit "Initial"
+  git tag release-20260314
+  commit "Added: First feature (#240)"
+  bash "$SCRIPT_DIR/generate_changelog.sh" >/dev/null 2>&1
+  git tag "release-$(date +%Y%m%d)"
+  cp CHANGELOG.md "$tmp/before.md"
+
+  bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
+  assert_eq "exit code after tagging" "0" "$?"
+  assert_eq "changelog untouched after tagging" "identical" "$(cmp -s CHANGELOG.md "$tmp/before.md" && echo identical || echo changed)"
+}
+
+test_same_day_guard_tolerant() {
+  fixture
+  commit "Initial"
+  git tag release-20260314
+  commit "Added: New feature (#240)"
+  printf '### Build %s \r\n' "$(date +%Y%m%d)" > CHANGELOG.md   # trailing space + CRLF
+  cp CHANGELOG.md "$tmp/before.md"
+
+  bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
+  assert_eq "exit code" "0" "$?"
+  assert_eq "CRLF/trailing-space section untouched" "identical" "$(cmp -s CHANGELOG.md "$tmp/before.md" && echo identical || echo changed)"
+  assert_eq "no duplicate section" "1" "$(grep -c '^### Build' CHANGELOG.md)"
+}
+
 test_happy_path() {
   fixture
   commit "Added: Pre-release entry that must be excluded (#200)"  # before the tag: excluded
@@ -168,4 +196,6 @@ test_append_when_no_build_section
 test_no_release_tag
 test_no_prefixed_entries
 test_same_day_section_untouched
+test_same_day_rerun_after_tagging
+test_same_day_guard_tolerant
 summary
