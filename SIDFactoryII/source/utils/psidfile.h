@@ -59,7 +59,7 @@ namespace Utility
 		unsigned int GetDataSize() const;
 
 	private:
-		void CopyString(const std::string& inString, char* outCharArray);
+		void CopyString(const std::string& inString, char* outCharArray, const size_t inMaxLength);
 
 		Header m_Header;
 		unsigned int m_DataSize;

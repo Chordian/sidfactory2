@@ -34,6 +34,9 @@
 #include <vector>
 
 #include "USBSID.h"
+#ifdef USBSID_HARDSID
+  #include "HardSID.h"
+#endif /* USBSID_HARDSID */
 
 
 /**
@@ -42,19 +45,28 @@
  * USBSID_Class instance and exposes them as one virtual USBSID
  * address space where each logical SID is accessible through it's index
  * number 0..TotalSIDs()-1 that USBSID_Manager::WriteRing()/WriteRingCycled()
- * route to the board that actually owns the SID.
+ * route to the board that actually owns that SID.
  * Enumerated in USB connection order via provided order of serialnumbers.
  *
  * Local register addressing (config) of a connected board is not changed
- * The manager only decides which board's USBSID_Class gets a write, the
+ * The manager only decides which board's USBSID_Class gets a write, a
  * caller computes the same board-local register as for a single board
+ *
+ * Define USBSID_HARDSID for the whole project to add HardSID 4U and UPlay support
+ * OpenAll() opens one only for a "hardsid:" entry in serials
+ *   "hardsid:4u"      all four sockets
+ *   "hardsid:4u:2,3"  sockets 2 and 3 only, in that order, a 4U cannot detect empty ones
+ *   "hardsid:uplay"   one SID in socket 1, "hardsid:uplay:2" in socket 2
+ * A second 4U or UPlay entry opens a second device, all are numbered after the USBSID-Pico boards
+ * A HardSID needs cycled writes, starts about 60 ms after the first write (SetHardSIDBuffer()) and has no SID reads:
+ * reads return the last written value. Board() returns nullptr for it
  *
  */
 class USBSID_Manager {
   public:
 
     /* BoardInfo is generated once for each board when OpenAll() is called
-     * socketconfig stores the raw 12-byte GetSocketConfig() reply of the board
+     * socketconfig stores a board's raw 12-byte GetSocketConfig() reply
      * USBSID_GetSocketConfig() only returns real data on its first call
      * per device (see USBSID.h), after OpenAll() read it from this cache */
     struct BoardInfo {
@@ -67,15 +79,17 @@ class USBSID_Manager {
       uint8_t socketconfig[SOCKET_BUFFER_SIZE] = {0};
     };
 
-    /* One LogicalSlot per (virtual) SID per board, identifies a SID on the board and its SIDType
+    /* One LogicalSlot per (virtual) SID per board, identifies a SID on its board and the SIDType
      * (0 unknown, 1 N/A, 2 MOS8580, 3 MOS6581, 4 FMopl)
-     * local_slot is the SID number on the board, 0 based, as assigned by its config (the SID id)
-     * local_slot * 0x20 is the register block the board routes to that SID
+     * local_slot is the SID number on its board, 0 based, as assigned by its config (its SID id)
+     * local_slot * 0x20 is the register block that a board routes to that SID
+     * socket is the socket (1 or 2) that holds the SID, a mirrored SID names its first socket, 0 if unknown
      * Slots of a board are listed in that order, following flipped/mixed socket presets */
     struct LogicalSlot {
       int board_index;
       int local_slot;
       int sid_type;
+      int socket;
     };
 
     USBSID_Manager() = default;
@@ -113,6 +127,19 @@ class USBSID_Manager {
     /** @brief Integer firmware version of a board e.g. 81 (0.8.1), 100 (1.0.0)
      * Read once and cached in USBSID_Class (OpenAll() pre-reads it), -1 for an invalid board or unknown */
     int FirmwareVersionInt(int board) const;
+
+    /** @brief GET_AUDIO of one board, 1 stereo, 0 mono
+     * -1 for an invalid board, failure or PCB below v1.3 */
+    int GetStereo(int board);
+
+    /** @brief USBSID_SetStereo() on every open board */
+    void SetStereoAll(int state);
+
+    /** @brief Re-read numsids, fmoplsid, pcbversion and socket config of one board, then rebuild its logical map
+     * Returns false for an invalid board or a failed socket config read, boards_ and the map stay unchanged then
+     * Logical SID numbering may change: the caller stops playback and flushes before this call */
+    bool RefreshBoardInfo(int board);
+
     const std::vector<LogicalSlot> & LogicalMap(void) const { return logical_map_; }
 
     /** @brief Borrow an open board for direct calls (command channel), nullptr when out of range. */
@@ -131,7 +158,7 @@ class USBSID_Manager {
 #ifdef USBSID_SID_STREAM
     /* SID stream on all open boards, see USBSID_StreamStart()
      * rate 0 = firmware default, all configured SIDs of each board
-     * Returns the number of boards streaming, boards lacking the stream
+     * Returns the number of boards streaming, boards lacking a stream
      * interface are skipped */
     int StreamStartAll(int rate_hz);
     void StreamStopAll(void);
@@ -144,7 +171,7 @@ class USBSID_Manager {
      * logical_sid in one lock, regs are board local */
     void WriteRingCycledN(int logical_sid, const uint8_t *items, int count);
 
-    /* Free bytes in the ringbuffer of the board owning logical_sid, 0 for
+    /* Free bytes in the ringbuffer of a board owning logical_sid, 0 for
      * an unknown SID. Each cycled write takes 4 bytes, there is no overflow
      * protection, check this before writing */
     int RingFreeBytes(int logical_sid);
@@ -159,13 +186,25 @@ class USBSID_Manager {
 
     /* Broadcast to all open boards, in board open order */
     void FlushAll(void);
-    void ResetRingBufferAll(void);
     void ResetAllRegistersAll(void);
     void UnMuteAll(void);
     void MuteAll(void);
     void SetMutedAll(bool muted);  /* Sets the firmware muted state, see USBSID_SetMuted() */
     void SetClockRateAll(long clockrate_cycles, bool suspend_sids);
     void SetClockRateAll(long clockrate_cycles, bool suspend_sids, bool force);  /* force sends also when the rate is unchanged */
+    void SetBufferSizeAll(int size);
+    void ResetRingBufferAll(void);
+    void RestartRingBufferAll(void);
+
+#ifdef USBSID_HARDSID
+    /* Milliseconds of writes a HardSID buffers, also its latency, 20 or more
+     * Used by following OpenAll(), 0 for the default of 60 */
+    void SetHardSIDBuffer(int ms) { hardsid_buffer_ms_ = ms; }
+
+    /* Milliseconds a HardSID has buffered above (below when negative) its
+     * buffer setting, see HardSID_Class::Lead(). 0 unless it is the only open board */
+    double HardSIDLead(void);
+#endif /* USBSID_HARDSID */
 
   private:
     std::vector<std::unique_ptr<USBSID_NS::USBSID_Class>> devices_;
@@ -173,6 +212,20 @@ class USBSID_Manager {
     std::vector<LogicalSlot> logical_map_;
 
     void BuildLogicalMap(void);
+
+#ifdef USBSID_HARDSID
+    struct HardSIDBoard {
+      std::unique_ptr<HardSID_NS::HardSID_Class> dev;
+      std::vector<int> chips;  /* Chip of each local slot */
+    };
+    std::vector<HardSIDBoard> hardsids_;  /* Board index devices_.size() and up */
+    int hardsid_buffer_ms_ = 0;
+
+    void OpenHardSID(const std::string & serial, int (&count)[2]);
+    HardSIDBoard * HardSIDOf(int logical_sid);
+    static void WriteHardSID(HardSIDBoard & board, uint8_t reg, uint8_t val, uint16_t cycles);
+    static uint8_t ReadHardSID(HardSIDBoard & board, uint8_t reg);
+#endif /* USBSID_HARDSID */
 };
 
 #endif /* _USBSID_MANAGER_H_ */

@@ -23,6 +23,7 @@ namespace Emulation
 			int m_SIDNumber;		// 1 based, as numbered by the board
 			int m_Type;				// 0 unknown, 1 none, 2 MOS8580, 3 MOS6581, 4 FMopl
 			bool m_Selected;
+			int m_ChipType = -1;	// Chip type of the socket, -1 unknown
 		};
 
 		enum class Event : int
@@ -67,8 +68,9 @@ namespace Emulation
 		// Zero all SID registers
 		void Silence();
 
-		// Number of frames to feed to keep up with the wall clock
-		unsigned int FramesDue(unsigned int inCyclesInFrame);
+		// Number of frames to feed to keep up with the wall clock.
+		// inCallbackPeriod: audio callback period in seconds, sets most frames per call
+		unsigned int FramesDue(unsigned int inCyclesInFrame, double inCallbackPeriod);
 
 		// Frame feed, cycles count from the start of the frame
 		void BeginFrame();
@@ -91,6 +93,7 @@ namespace Emulation
 			bool m_Stalled = false;		// Ring buffer stopped draining
 			bool m_CatchUp = false;		// Board lags behind the timeline
 			int m_LogicalSID = 0;		// Any SID on the board, routes the write batch
+			int m_RingCapacity = 0;		// Free ring bytes of an empty ring
 			size_t m_LastBatchSize = 0;	// Bytes queued by the previous frame
 			std::vector<uint8_t> m_Pending;	// Writes of the current frame: reg, value, wait hi, wait lo
 		};
@@ -137,5 +140,6 @@ namespace Emulation
 		bool m_PaceRunning;
 		std::chrono::steady_clock::time_point m_PaceStart;
 		double m_PacedCycles;		// Emulated cycles handed out since m_PaceStart
+		unsigned int m_CatchUpFrames;	// Frames waiting in a driver ring above which its board lags
 	};
 }

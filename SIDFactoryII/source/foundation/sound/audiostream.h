@@ -35,12 +35,13 @@ namespace Foundation
 		void Start();
 		void Stop();
 
-		// Reopens the device with 1 (mono) or 2 (stereo) channels, keeps it running if it was
+		// Reopens the device with 1 (mono) or 2 (stereo) channels, keeps it running if it was.
+		// Goes back to previous count if the reopen fails
 		void SetChannelCount(unsigned int inChannelCount);
 		unsigned int GetChannelCount() const { return m_ChannelCount; }
 	
 	private:
-		void Open();
+		bool Open();
 		void Close();
 
 		unsigned int m_Frequency;

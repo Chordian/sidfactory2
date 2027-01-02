@@ -719,6 +719,7 @@
     <ClInclude Include="source\runtime\emulation\usbsid\usbsidpico.h" />
     <ClInclude Include="source\libraries\usbsid\USBSID.h" />
     <ClInclude Include="source\libraries\usbsid\USBSID_Manager.h" />
+    <ClInclude Include="source\libraries\usbsid\usbsid_protocol.h" />
     <ClInclude Include="source\runtime\emulation\cpuframecapture.h" />
     <ClInclude Include="source\runtime\emulation\cpumemory.h" />
     <ClInclude Include="source\runtime\emulation\cpumos6510.h" />

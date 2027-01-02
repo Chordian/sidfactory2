@@ -60,8 +60,7 @@ repository. To build:
     cd macos
     make raw
 
-This compiles a universal binary (x86_64 for macOS 10.11 and up, arm64 for macOS 11 and up),
-packages `SIDFactoryII.app` and writes a read-write disk image
+This compiles a universal binary for macOS, packages `SIDFactoryII.app` and writes a read-write disk image
 `artifacts/SIDFactoryII_macOS_<build>-RAW.dmg`. For a release, mount it, lay out the window by
 hand, unmount it and run `make dmg` for the final compressed image. Other targets in
 `macos/Makefile`:
@@ -145,9 +144,9 @@ A small change was made to `picopng.h` in relation to [issue 134](https://github
 ### USBSID-Pico driver
 
 `SIDFactoryII/source/libraries/usbsid` holds unmodified copies of `USBSID.cpp`,
-`USBSID.h`, `USBSID_Manager.cpp` and `USBSID_Manager.h` from
-https://github.com/LouDnl/USBSID-Pico-driver (`src/`). Update by copying the
-files again, never patch them in place.
+`USBSID.h`, `USBSID_Manager.cpp`, `USBSID_Manager.h` and `usbsid_protocol.h` from
+https://github.com/LouDnl/USBSID-Pico-driver (`src/`). Update by copying files
+again, never patch them in place. `VENDORED.md` in that folder names source commit.
 
 The driver needs libusb-1.0 and POSIX threads:
 
