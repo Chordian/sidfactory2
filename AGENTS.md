@@ -32,8 +32,19 @@ This is mechanically enforced by `make prepare_release`
 1. Squash-merge PRs per the title convention above.
 2. Run `make prepare_release`, review and hand-edit the new section in
    `CHANGELOG.md` (entries are grouped Added → Changed → Fixed → Removed).
-   A section with today's `### Build YYYYMMDD` header is never rewritten on
-   re-runs, and tagged releases are never touched.
+   The new section gets a `## release-YYYYMMDD` header — the literal name of
+   the tag you create in step 3 (the script stamps it with today's date, so
+   header and tag always match). A section with today's `## release-YYYYMMDD`
+   header is never rewritten on re-runs, and tagged releases are never touched.
+   (Sections written before this format use `### Build YYYYMMDD` or
+   `### release-YYYYMMDD`; the script still honours those as no-ops and
+   inserts new sections above them.)
+
+   Changelog structure: the bullets at the top of `CHANGELOG.md` — above the
+   newest `##` section header — are open, release-less changes, free to edit
+   until the next release. Every `##` header marks a frozen release; there is
+   no "Next release" section. When editing a pending bullet, only touch the
+   headerless ones at the top, never anything below a `##` header.
 3. Commit `CHANGELOG.md`, then tag `release-YYYYMMDD` (e.g.
    `release-20260314`).
 

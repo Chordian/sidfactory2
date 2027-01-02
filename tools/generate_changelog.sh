@@ -3,8 +3,11 @@
 #
 # Collects commit subjects since the newest release-* tag that start with
 # Added:, Changed:, Fixed: or Removed:, groups them in that order, rewrites
-# "(#NNN)" suffixes into PR links, and inserts a "### Build YYYYMMDD"
-# section into CHANGELOG.md in the current working directory.
+# "(#NNN)" suffixes into PR links, and inserts a "## release-YYYYMMDD"
+# section (the header matches the release tag to create afterwards) into
+# CHANGELOG.md in the current working directory, above the newest release
+# section. Headerless bullets at the top of CHANGELOG.md are open,
+# release-less changes and are left untouched above the inserted section.
 set -euo pipefail
 
 REPO_URL="https://github.com/Chordian/sidfactory2"
@@ -26,7 +29,10 @@ done
 
 # Sections, once written, are never touched: if a section with today's header
 # exists (tolerating trailing whitespace or CRLF line endings), change nothing.
-if [ -f CHANGELOG.md ] && grep -qE "^### Build $(date +%Y%m%d)[[:space:]]*\r?$" CHANGELOG.md; then
+# Legacy "### Build YYYYMMDD" and "### release-YYYYMMDD" headers (the formats
+# used before the ## release-YYYYMMDD header level) are still honoured as
+# no-ops for sections generated before this format.
+if [ -f CHANGELOG.md ] && grep -qE "^#{2,3} (release-|Build )$(date +%Y%m%d)[[:space:]]*\r?$" CHANGELOG.md; then
   echo "Section for today already exists in CHANGELOG.md; leaving it untouched."
   exit 0
 fi
@@ -37,12 +43,12 @@ if [ "$count" -eq 0 ]; then
   exit 1
 fi
 
-section="### Build $(date +%Y%m%d)"$'\n\n'"$section"
+section="## release-$(date +%Y%m%d)"$'\n\n'"$section"
 
 if [ -f CHANGELOG.md ]; then
   section_file=$(mktemp)
   printf '%s' "$section" > "$section_file"
-  awk '/^### Build / && !done { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\""); print ""; done = 1 } { print; prev = $0 } END { if (!done) { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\"") } }' CHANGELOG.md > CHANGELOG.md.tmp
+  awk '/^#{2,3} (Build |release-)/ && !done { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\""); print ""; done = 1 } { print; prev = $0 } END { if (!done) { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\"") } }' CHANGELOG.md > CHANGELOG.md.tmp
   rm -f "$section_file"
   mv CHANGELOG.md.tmp CHANGELOG.md
 else

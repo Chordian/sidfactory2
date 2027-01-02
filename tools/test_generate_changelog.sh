@@ -100,7 +100,7 @@ test_happy_path() {
   local content
   content="$(cat CHANGELOG.md)"
   assert_contains "changelog created with title" "# Changelog" "$content"
-  assert_eq "section header present" "yes" "$(grep -Eq '^### Build [0-9]{8}$' CHANGELOG.md && echo yes || echo no)"
+  assert_eq "section header present" "yes" "$(grep -Eq '^## release-[0-9]{8}$' CHANGELOG.md && echo yes || echo no)"
   assert_contains "added entry kept with link" "- Added: Native USBSID-Pico output over USB [#231](https://github.com/Chordian/sidfactory2/pull/231)" "$content"
   assert_not_contains "unprefixed commit skipped" "Sync driver" "$content"
   assert_not_contains "conventional commit skipped" "hdiutil" "$content"
@@ -128,8 +128,8 @@ test_insert_before_existing_build_section() {
 
   local content order
   content="$(cat CHANGELOG.md)"
-  order=$(grep -n '^# Changelog\|^### Build' CHANGELOG.md | cut -d: -f2- | tr '\n' '|')
-  assert_eq "new section between title and old build section" "# Changelog|### Build $(date +%Y%m%d)|### Build 20260314|" "$order"
+  order=$(grep -n '^# Changelog\|^## release-\|^### Build' CHANGELOG.md | cut -d: -f2- | tr '\n' '|')
+  assert_eq "new section between title and old build section" "# Changelog|## release-$(date +%Y%m%d)|### Build 20260314|" "$order"
   assert_contains "old entry kept" "- Added: Old" "$content"
   assert_eq "blank line before existing build section" "yes" "$(awk '/^- Added: New feature/ { getline nxt; exit (nxt == "" ? 0 : 1) }' CHANGELOG.md && echo yes || echo no)"
 }
@@ -146,8 +146,8 @@ test_append_when_no_build_section() {
 
   local content order
   content="$(cat CHANGELOG.md)"
-  order=$(grep -n '^# Changelog\|^### Build' CHANGELOG.md | cut -d: -f2- | tr '\n' '|')
-  assert_eq "section appended after intro" "# Changelog|### Build $(date +%Y%m%d)|" "$order"
+  order=$(grep -n '^# Changelog\|^## release-' CHANGELOG.md | cut -d: -f2- | tr '\n' '|')
+  assert_eq "section appended after intro" "# Changelog|## release-$(date +%Y%m%d)|" "$order"
   assert_contains "intro kept" "Some intro text." "$content"
 }
 

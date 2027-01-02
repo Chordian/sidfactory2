@@ -1,6 +1,8 @@
 # Changelog
 
-### Next release
+The bullets below the newest `## release-*` section are open, release-less
+changes, free to edit until the next release; every `##` header is a frozen
+release.
 
 - Added: Native [USBSID-Pico](https://github.com/LouDnl/USBSID-Pico) output over
   USB, with cycle exact timing. Press Alt-o to switch between reSID, ASID and
@@ -34,7 +36,7 @@
 - Fixed: [#213](https://github.com/Chordian/sidfactory2/issues/213) Build failed
   on Ubuntu 26.04
 
-### Build 20260314
+## release-20260314
 
 - Added: [#183](https://github.com/Chordian/sidfactory2/issues/183) Toggle
   fullscreen with ALT-Enter. When in fullscreen, switching overlay on/off is
@@ -46,7 +48,7 @@
   `Window.Font = "C64"` to your config and enjoy the c64 ROM font and twice as
   many rows.
 
-### Build 20260308
+## release-20260308
 
 - Added: [#28](https://github.com/Chordian/sidfactory2/issues/28) ASID support!
   Use real hardware that supports the ASID protocol (for example the TherapSID
@@ -60,7 +62,7 @@
   the flightrecorder.
   `Visualizer.CPU.Medium.Rasterlines` and `Visualizer.CPU.High.Rasterlines`
 
-### Build 20231002
+## release-20231002
 
 - Added: [#102](https://github.com/Chordian/sidfactory2/issues/102) Visualizers
   for pulse width (per channel), filter cutoff and an indication per channel if
@@ -75,7 +77,7 @@
   10.0, so users can blow up the screen even bigger. Values below 1.0 were not
   working correctly.
 
-### Build 20221007
+## release-20221007
 
 - Fixed: [#162](https://github.com/Chordian/sidfactory2/issues/162) Crash when
   converting NP20 and GT tunes.
@@ -83,7 +85,7 @@
 - Fixed: [#161](https://github.com/Chordian/sidfactory2/pull/161) A bug where
   sometimes you couldn't edit sequences before hitting the play button.
 
-### Build 20220914
+## release-20220914
 
 - Added: [#37](https://github.com/Chordian/sidfactory2/issues/37) Multi song
   support. Allows you to edit multiple order lists that share the same sequences
@@ -101,7 +103,7 @@
 - Fixed: reSID won't output a click anymore when launching SID Factory II or
   loading/saving files (Thanks to Tammo Hinrichs for implementing)
 
-### Build 20211230
+## release-20211230
 
 - Added: You can now add labels for song list rows. Left-click to edit a label.
 - Added: Note delay; delay a note by 0-F ticks. This is a feature of the new
@@ -152,9 +154,9 @@
 - Fixed: [#137](https://github.com/Chordian/sidfactory2/issues/137) Instability
   in filter table when jumping to set command in default driver.
 
-### Build 20210104
+## release-20210104
 
-#### Editor
+### Editor
 
 - Added: The converter has now been embedded into the editor; just load MOD, SNG or CT directly
 - Added: Converting from MOD will show a dialog for choosing which of the four channels to ignore
@@ -173,17 +175,17 @@
   (Thanks to Arjen
   Bokhoven for reporting)
 
-#### Drivers
+### Drivers
 
 - Driver update 11.03 adds a filter enable flag bit in the instruments
 
-#### Converter
+### Converter
 
 - The standalone converter has been removed due to the converter nowing being embedded into the editor
 
-### Build 20200911
+## release-20200911
 
-#### Editor
+### Editor
 
 - The overlay can now be shown inside the editor with **F12** and also changes depending on what driver is loaded
 - Added **Ctrl+L** for setting a song loop position (the order list words will turn green in that spot)
@@ -200,29 +202,29 @@
 - `macOS` You can now open `.sf2` files with SID Factory II directly from Finder (Open With)
 - `macOS` Backward compatible until macOS 10.9 (Mavericks)
 
-#### Drivers
+### Drivers
 
 - Driver update 11.02 adds commands for pulse program index, tempo change, and main volume
 
-#### Converter
+### Converter
 
 - Added a third conversion option for handling `.ct` source tunes from CheeseCutter
 - The SNG and CT converters now support the pulse index and main volume commands in driver 11.02
 - The MOD, SNG and CT converters now support then tempo change command added in driver 11.02
 - Command description labels are now created by the MOD and SNG converters too
 
-#### Documentation
+### Documentation
 
 - Expanded the user manual with a table of contents, chapters about the data tables, and various pictures
 - The `notes.txt` file has been overhauled to show a complete list of all default keys for both Windows and macOS
 - The text files for all of the drivers have been polished to be easier to read at a glance
 
-#### Other
+### Other
 
 - The PowerShell script for the bright overlay is now deprecated and will no longer be included
 - The area previously known as the _gray order list_ is now called the _song list_ instead
 
-### Build 20200718
+## Build 20200718
 
 - Added a dialog box message for when saving fails
 - Added a dialog box message for when selecting a folder fails
@@ -233,7 +235,7 @@
 - Fixed note preview sometimes behaving inconsistently
 - Fixed left/right "blindness" in user manual
 
-### Build 20200716
+## Build 20200716
 
 - Added description labels in the command and instrument tables
 - All drivers have been updated with meta data for the new descriptions capability
@@ -253,7 +255,7 @@
 - Fixed a threading issue that could cause instability in the ReSID emulation
 - Fixed inserting/deleting rows in sequences not immediately being reflected in the order list overview
 
-### Build 20200610
+## Build 20200610
 
 - Updated fast forward: **½** = 4x update, **Shift+½** = super fast update
 - Added **Ctrl+I** during sequence editing for inserting the current selected instrument value. If a value is already set, it will be cleared
@@ -265,13 +267,13 @@
 - Added **NumPad+Plus** and **NumPad+Minus** for incrementing and decrementing the currently selected index of the instrument table
 - Added **Ctrl+NumPad+Plus** and **Ctrl+NumPad+Minus** for incrementing and decrementing the currently selected index of the command table
 
-### Build 20200603
+## Build 20200603
 
-#### Drivers
+### Drivers
 
 - Fixed the meta data for command action keys (jump to relevant tables on **Ctrl+Enter**) in all variants of driver 11
 
-#### Editor
+### Editor
 
 - Fixed import strings to say import music data and dialog box to reflect the same too
 - Fixed importer assertion when trying to import an empty project (i.e. a driver)
@@ -280,9 +282,9 @@
 - Added fast forward on the **½** key
 - Fixed a bug in directory enumeration that would cause a crash when trying to access some system files
 
-### Build 20200528
+## Build 20200528
 
-#### Editor
+### Editor
 
 - Added automatic update of build data which is printed in right bottom of the splash screen
 - Added PNG support and a temporary embedded logo
