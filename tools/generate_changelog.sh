@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Generate a changelog section from squash-merge commit titles.
+#
+# Collects commit subjects since the newest release-* tag that start with
+# Added:, Changed:, Fixed: or Removed:, groups them in that order, rewrites
+# "(#NNN)" suffixes into PR links, and inserts a "### Build YYYYMMDD"
+# section into changelog.md in the current working directory.
+set -euo pipefail
+
+REPO_URL="https://github.com/Chordian/sidfactory2"
+
+if ! tag=$(git describe --match 'release-*' --tags --abbrev=0 2>/dev/null); then
+  echo "error: no release-* tag found" >&2
+  exit 1
+fi
+
+entries=$(git log "$tag"..HEAD --pretty=%s | grep -E '^(Added|Changed|Fixed|Removed): ' || true)
+
+section=""
+count=0
+for category in Added Changed Fixed Removed; do
+  lines=$(sed -n "s/^$category: /- $category: /p" <<<"$entries" | sed -E "s|\(#([0-9]+)\)|[#\1]($REPO_URL/pull/\1)|g")
+  if [ -n "$lines" ]; then
+    section+="$lines"$'\n'
+    count+=$(sed -n "s/^$category: /-/p" <<<"$entries" | wc -l)
+  fi
+done
+
+if [ "$count" -eq 0 ]; then
+  echo "error: no changelog entries since $tag" >&2
+  exit 1
+fi
+
+section=$'\n'"### Build $(date +%Y%m%d)"$'\n\n'"$section"
+
+if [ -f changelog.md ]; then
+  awk -v sec="$section" 'BEGIN { done = 0 } /^### Build / && !done { print sec; done = 1 } { print } END { if (!done) printf "%s", sec }' changelog.md > changelog.md.tmp
+  mv changelog.md.tmp changelog.md
+else
+  printf '# Changelog\n%s' "$section" > changelog.md
+fi
+
+echo "Added $count entries to changelog.md"
