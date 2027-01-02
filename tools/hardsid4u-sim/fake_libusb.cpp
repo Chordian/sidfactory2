@@ -1,4 +1,4 @@
-// A libusb with a single device attached: a simulated HardSID 4U. See README.md
+// A libusb with a single device attached: a simulated HardSID 4U or UPlay. See README.md
 
 #include "simulator.h"
 
@@ -7,6 +7,7 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -23,6 +24,15 @@ namespace
 	std::atomic<bool> s_Swallowing(false);
 	std::atomic<bool> s_Frozen(false);
 
+
+	bool IsUPlayRequested()
+	{
+		const char* const device = std::getenv("HARDSID_SIM");
+		return device != nullptr && std::strcmp(device, "uplay") == 0;
+	}
+
+	std::atomic<bool> s_UPlay(IsUPlayRequested());
+
 	// Guards everything below
 	std::mutex s_Mutex;
 
@@ -32,6 +42,14 @@ namespace
 	std::deque<double> s_BlockEnds;		// Time at which each block in the ring is played
 	double s_LastBlockEnd = 0.0;
 	double s_SecondsBehind = 0.0;		// Spent on words since the last delay
+
+	// A UPlay holds the last block back until another one arrives
+	std::vector<unsigned char> s_HeldBlock;
+
+	// UPlay
+	unsigned int s_RelaySocket = 1;
+	bool s_RelayPulse = false;
+	bool s_Power = false;
 
 	uint64_t s_Cycle = 0;
 
@@ -104,31 +122,32 @@ namespace
 	}
 
 
-	void TakeBlock(const unsigned char* inData)
+	// A word of a UPlay that is no delay: SID write, relay or power
+	void PlayUPlayWord(unsigned int inCommand, unsigned char inData)
 	{
-		static const unsigned char start[4] = { 0xff, 0xff, 0x01, 0x00 };
-
-		if (std::memcmp(inData, start, sizeof(start)) == 0)
+		if (inCommand == 0xf0)
 		{
-			// A device that plays already stops on another start block
-			if (s_State == STATE_PLAYING)
-			{
-				++s_ProtocolErrors;
-				s_State = 0x01;
-				return;
-			}
-
-			s_State = STATE_PLAYING;
-			s_ReadPointer = RING_BASE;
-			s_WritePointer = RING_BASE + BLOCK_SIZE;
-			s_BlockEnds.clear();
-			return;
+			if (inData == 7)
+				s_Power = false;
+			else if (inData == 2)
+				s_Power = true;
 		}
+		else if ((inCommand == 0xa0 || inCommand == 0xc0) && !s_Power)
+		{
+			s_RelaySocket = inCommand == 0xc0 ? 1 : 0;
+			s_RelayPulse = true;
+		}
+		else if (inCommand == 0x80 && s_RelayPulse)
+			s_RelayPulse = false;		// Same command as a write to register 0
+		else if (inCommand >= 0x80 && inCommand <= 0x98 && s_Power)
+			PlayWrite(s_RelaySocket, inCommand & 0x1f, inData);
+		else
+			++s_ProtocolErrors;		// Also a write while the SID has no power
+	}
 
-		// The pointers can not tell a full ring from an empty one
-		if ((s_BlockEnds.size() + 2) * BLOCK_SIZE >= RING_SIZE)
-			++s_ProtocolErrors;
 
+	void PlayBlock(const unsigned char* inData)
+	{
 		const double now = Now();
 
 		if (s_Swallowing)
@@ -146,13 +165,17 @@ namespace
 		{
 			const unsigned char data = inData[i];
 			const unsigned char command = inData[i + 1];
+			const bool uplay = s_UPlay;
+			const bool is_write = uplay ? command >= 0x80 && command <= 0x98 : command < 0x80;
 
-			s_SecondsBehind += command < 0x80 ? HardSID4USim::SECONDS_PER_WRITE : HardSID4USim::SECONDS_PER_WORD;
+			s_SecondsBehind += is_write ? HardSID4USim::SECONDS_PER_WRITE : HardSID4USim::SECONDS_PER_WORD;
 
 			if (command == 0xef)
 				PlayDelay(static_cast<unsigned int>(data) << 8);
 			else if (command == 0xee)
 				PlayDelay(data);
+			else if (uplay)
+				PlayUPlayWord(command, data);
 			else if (command < 0x80)
 				PlayWrite(command >> 5, command & 0x1f, data);
 			else
@@ -160,6 +183,45 @@ namespace
 		}
 
 		s_BlockEnds.push_back(s_LastBlockEnd);
+	}
+
+
+	void TakeBlock(const unsigned char* inData)
+	{
+		static const unsigned char start[4] = { 0xff, 0xff, 0x01, 0x00 };
+
+		if (std::memcmp(inData, start, sizeof(start)) == 0)
+		{
+			// A device that plays already stops on another start block
+			if (s_State == STATE_PLAYING)
+			{
+				++s_ProtocolErrors;
+				s_State = 0x01;
+				return;
+			}
+
+			s_State = STATE_PLAYING;
+			s_ReadPointer = RING_BASE;
+			s_WritePointer = s_UPlay ? RING_BASE : RING_BASE + BLOCK_SIZE;
+			s_BlockEnds.clear();
+			s_HeldBlock.clear();
+			return;
+		}
+
+		// The pointers can not tell a full ring from an empty one
+		if ((s_BlockEnds.size() + 2) * BLOCK_SIZE >= RING_SIZE)
+			++s_ProtocolErrors;
+
+		if (!s_UPlay)
+			PlayBlock(inData);
+		else
+		{
+			if (!s_HeldBlock.empty())
+				PlayBlock(s_HeldBlock.data());
+
+			s_HeldBlock.assign(inData, inData + BLOCK_SIZE);
+		}
+
 		Advance(s_WritePointer);
 	}
 
@@ -178,6 +240,36 @@ namespace
 
 namespace HardSID4USim
 {
+	void SetModel(Device inDevice)
+	{
+		std::lock_guard<std::mutex> lock(s_Mutex);
+
+		s_UPlay = inDevice == Device::UPlay;
+
+		// Start like a device that is plugged in afresh
+		s_State = 0;
+		s_BlockEnds.clear();
+		s_HeldBlock.clear();
+		s_RelaySocket = 1;
+		s_RelayPulse = false;
+		s_Power = false;
+	}
+
+
+	unsigned int GetRelaySocket()
+	{
+		std::lock_guard<std::mutex> lock(s_Mutex);
+		return s_RelaySocket;
+	}
+
+
+	bool GetPower()
+	{
+		std::lock_guard<std::mutex> lock(s_Mutex);
+		return s_Power;
+	}
+
+
 	void SetAttached(bool inAttached) { s_Attached = inAttached; }
 	void SetSwallowing(bool inSwallowing) { s_Swallowing = inSwallowing; }
 	void SetFrozen(bool inFrozen) { s_Frozen = inFrozen; }
@@ -222,7 +314,7 @@ namespace HardSID4USim
 extern "C"
 {
 	//------------------------------------------------------------------------------------------------------------
-	// Used by the HardSID 4U output
+	// Used by the HardSID output
 	//------------------------------------------------------------------------------------------------------------
 
 	int LIBUSB_CALL libusb_init(libusb_context** outContext)
@@ -257,7 +349,7 @@ extern "C"
 	{
 		std::memset(outDescriptor, 0, sizeof(*outDescriptor));
 		outDescriptor->idVendor = 0x6581;
-		outDescriptor->idProduct = 0x8580;
+		outDescriptor->idProduct = s_UPlay ? 0x8581 : 0x8580;
 		return 0;
 	}
 
@@ -268,6 +360,12 @@ extern "C"
 	}
 
 	void LIBUSB_CALL libusb_close(libusb_device_handle*) {}
+
+	int LIBUSB_CALL libusb_get_configuration(libusb_device_handle*, int* outConfiguration)
+	{
+		*outConfiguration = 1;
+		return 0;
+	}
 
 	int LIBUSB_CALL libusb_set_configuration(libusb_device_handle*, int) { return 0; }
 	int LIBUSB_CALL libusb_claim_interface(libusb_device_handle*, int) { return 0; }
