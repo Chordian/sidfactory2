@@ -27,6 +27,14 @@ This is mechanically enforced by `make prepare_release`
   (e.g. `(F6)`) are kept as-is.
 - One topic per PR: each title must read as a standalone changelog line.
 
+## PR descriptions
+
+Every PR description must include the **rationale** behind the change: why it
+is being made, not just what it does. State the problem or motivation
+(what hurts without it), and any alternatives considered or rejected when the
+choice is not obvious. The diff shows what changed; the description explains
+why.
+
 ## Releases
 
 1. Squash-merge PRs per the title convention above.

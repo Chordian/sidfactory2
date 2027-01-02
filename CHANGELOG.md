@@ -1,9 +1,5 @@
 # Changelog
 
-The bullets below the newest `## release-*` section are open, release-less
-changes, free to edit until the next release; every `##` header is a frozen
-release.
-
 - Added: Native [USBSID-Pico](https://github.com/LouDnl/USBSID-Pico) output over
   USB, with cycle exact timing. Press Alt-o to switch between reSID, ASID and
   USBSID-Pico.
