@@ -181,3 +181,11 @@ ubuntu:
 	docker run --name $(TMP_CONTAINER) $(BUILD_IMAGE_UBUNTU)
 	docker cp $(TMP_CONTAINER):/home/$(ARTIFACTS_FOLDER) .
 	docker container rm $(TMP_CONTAINER)
+
+# --- RELEASE PREPARATION ---
+
+# Generates a new changelog section from squash-merged PR titles since the
+# last release tag. Review and hand-edit changelog.md afterwards, then tag.
+.PHONY: prepare_release
+prepare_release:
+	bash tools/generate_changelog.sh
