@@ -40,6 +40,10 @@ This is mechanically enforced by `make prepare_release`
 ## Git hygiene
 
 - Never develop on `master`; use a feature branch and squash-merge it.
+- PRs are **never merged locally** on a developer's machine — always through
+  GitHub, and always as a **squash merge** with the PR title as the commit
+  message. The changelog generator relies on this: it reads the squash-merge
+  commit titles on `master`.
 - Do not amend or rewrite history of commits that are already on `master` —
   the changelog is derived from commit titles, and rewriting them breaks the
   correspondence with merged PRs.
