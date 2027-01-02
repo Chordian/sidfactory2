@@ -224,6 +224,20 @@ Apart from releases and nightly builds, an 'alpha' version can be built by the
 dev team from a particular branch, to be tested before it becomes part of the
 nightly builds.
 
+## Preparing a release
+
+Run `make prepare_release` to generate a new section in `CHANGELOG.md` from
+the squash-merged commit titles since the last `release-*` tag. Only titles
+starting with `Added:`, `Changed:`, `Fixed:` or `Removed:` become entries, so
+PR titles must follow that convention and be user-oriented and functional;
+titles without a prefix are silently left out.
+
+Review the generated section and hand-edit entries where needed. Sections are
+never rewritten by the script once written: a section with today's `### Build`
+header is left untouched on re-runs, and releases that are tagged stay as
+they are. When the section is finished, commit it and tag the release
+`release-YYYYMMDD` as before.
+
 ## Branching and merging
 
 The 'master' branch should be a stable branch. The nightly 'beta' versions built

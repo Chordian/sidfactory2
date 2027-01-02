@@ -4,7 +4,7 @@
 # Collects commit subjects since the newest release-* tag that start with
 # Added:, Changed:, Fixed: or Removed:, groups them in that order, rewrites
 # "(#NNN)" suffixes into PR links, and inserts a "### Build YYYYMMDD"
-# section into changelog.md in the current working directory.
+# section into CHANGELOG.md in the current working directory.
 set -euo pipefail
 
 REPO_URL="https://github.com/Chordian/sidfactory2"
@@ -30,21 +30,21 @@ if [ "$count" -eq 0 ]; then
   exit 1
 fi
 
-if [ -f changelog.md ] && grep -q "^### Build $(date +%Y%m%d)\$" changelog.md; then
-  echo "Section for today already exists in changelog.md; leaving it untouched."
+if [ -f CHANGELOG.md ] && grep -q "^### Build $(date +%Y%m%d)\$" CHANGELOG.md; then
+  echo "Section for today already exists in CHANGELOG.md; leaving it untouched."
   exit 0
 fi
 
 section="### Build $(date +%Y%m%d)"$'\n\n'"$section"
 
-if [ -f changelog.md ]; then
+if [ -f CHANGELOG.md ]; then
   section_file=$(mktemp)
   printf '%s' "$section" > "$section_file"
-  awk '/^### Build / && !done { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\""); print ""; done = 1 } { print; prev = $0 } END { if (!done) { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\"") } }' changelog.md > changelog.md.tmp
+  awk '/^### Build / && !done { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\""); print ""; done = 1 } { print; prev = $0 } END { if (!done) { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\"") } }' CHANGELOG.md > CHANGELOG.md.tmp
   rm -f "$section_file"
-  mv changelog.md.tmp changelog.md
+  mv CHANGELOG.md.tmp CHANGELOG.md
 else
-  printf '# Changelog\n\n%s' "$section" > changelog.md
+  printf '# Changelog\n\n%s' "$section" > CHANGELOG.md
 fi
 
-echo "Added $count entries to changelog.md"
+echo "Added $count entries to CHANGELOG.md"

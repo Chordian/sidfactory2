@@ -70,9 +70,9 @@ test_happy_path() {
   assert_eq "exit code" "0" "$?"
 
   local content
-  content="$(cat changelog.md)"
+  content="$(cat CHANGELOG.md)"
   assert_contains "changelog created with title" "# Changelog" "$content"
-  assert_eq "section header present" "yes" "$(grep -Eq '^### Build [0-9]{8}$' changelog.md && echo yes || echo no)"
+  assert_eq "section header present" "yes" "$(grep -Eq '^### Build [0-9]{8}$' CHANGELOG.md && echo yes || echo no)"
   assert_contains "added entry kept with link" "- Added: Native USBSID-Pico output over USB [#231](https://github.com/Chordian/sidfactory2/pull/231)" "$content"
   assert_not_contains "unprefixed commit skipped" "Sync driver" "$content"
   assert_not_contains "conventional commit skipped" "hdiutil" "$content"
@@ -82,9 +82,9 @@ test_happy_path() {
 
   # Group order: first - Added: line before first - Changed: and - Fixed: lines.
   local added changed fixed
-  added=$(grep -n '^- Added:' changelog.md | head -1 | cut -d: -f1)
-  changed=$(grep -n '^- Changed:' changelog.md | head -1 | cut -d: -f1)
-  fixed=$(grep -n '^- Fixed:' changelog.md | head -1 | cut -d: -f1)
+  added=$(grep -n '^- Added:' CHANGELOG.md | head -1 | cut -d: -f1)
+  changed=$(grep -n '^- Changed:' CHANGELOG.md | head -1 | cut -d: -f1)
+  fixed=$(grep -n '^- Fixed:' CHANGELOG.md | head -1 | cut -d: -f1)
   assert_eq "group order" "yes" "$([ -n "$added" ] && { [ -z "$changed" ] || [ "$added" -lt "$changed" ]; } && { [ -z "$fixed" ] || [ "$added" -lt "$fixed" ]; } && echo yes || echo no)"
 }
 
@@ -93,17 +93,17 @@ test_insert_before_existing_build_section() {
   commit "Added: Old-style entry (#230)"
   git tag release-20260314
   commit "Added: New feature (#240)"
-  printf '# Changelog\n\n### Build 20260314\n\n- Added: Old\n' > changelog.md
+  printf '# Changelog\n\n### Build 20260314\n\n- Added: Old\n' > CHANGELOG.md
 
   bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
   assert_eq "exit code" "0" "$?"
 
   local content order
-  content="$(cat changelog.md)"
-  order=$(grep -n '^# Changelog\|^### Build' changelog.md | cut -d: -f2- | tr '\n' '|')
+  content="$(cat CHANGELOG.md)"
+  order=$(grep -n '^# Changelog\|^### Build' CHANGELOG.md | cut -d: -f2- | tr '\n' '|')
   assert_eq "new section between title and old build section" "# Changelog|### Build $(date +%Y%m%d)|### Build 20260314|" "$order"
   assert_contains "old entry kept" "- Added: Old" "$content"
-  assert_eq "blank line before existing build section" "yes" "$(awk '/^- Added: New feature/ { getline nxt; exit (nxt == "" ? 0 : 1) }' changelog.md && echo yes || echo no)"
+  assert_eq "blank line before existing build section" "yes" "$(awk '/^- Added: New feature/ { getline nxt; exit (nxt == "" ? 0 : 1) }' CHANGELOG.md && echo yes || echo no)"
 }
 
 test_append_when_no_build_section() {
@@ -111,14 +111,14 @@ test_append_when_no_build_section() {
   commit "Initial"
   git tag release-20260314
   commit "Added: New feature (#240)"
-  printf '# Changelog\n\nSome intro text.\n' > changelog.md
+  printf '# Changelog\n\nSome intro text.\n' > CHANGELOG.md
 
   bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
   assert_eq "exit code" "0" "$?"
 
   local content order
-  content="$(cat changelog.md)"
-  order=$(grep -n '^# Changelog\|^### Build' changelog.md | cut -d: -f2- | tr '\n' '|')
+  content="$(cat CHANGELOG.md)"
+  order=$(grep -n '^# Changelog\|^### Build' CHANGELOG.md | cut -d: -f2- | tr '\n' '|')
   assert_eq "section appended after intro" "# Changelog|### Build $(date +%Y%m%d)|" "$order"
   assert_contains "intro kept" "Some intro text." "$content"
 }
@@ -130,7 +130,7 @@ test_no_release_tag() {
   bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
   assert_eq "exit code" "1" "$?"
   assert_eq "stderr non-empty" "yes" "$([ -s "$tmp/err.log" ] && echo yes || echo no)"
-  assert_eq "changelog not created" "no" "$([ -f changelog.md ] && echo yes || echo no)"
+  assert_eq "changelog not created" "no" "$([ -f CHANGELOG.md ] && echo yes || echo no)"
 }
 
 test_no_prefixed_entries() {
@@ -138,13 +138,13 @@ test_no_prefixed_entries() {
   commit "Initial"
   git tag release-20260314
   commit "Update the changelog for the next release (#232)"
-  printf '# Changelog\n\nOld content.\n' > changelog.md
-  cp changelog.md "$tmp/before.md"
+  printf '# Changelog\n\nOld content.\n' > CHANGELOG.md
+  cp CHANGELOG.md "$tmp/before.md"
 
   bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
   assert_eq "exit code" "1" "$?"
   assert_eq "stderr non-empty" "yes" "$([ -s "$tmp/err.log" ] && echo yes || echo no)"
-  assert_eq "changelog untouched" "identical" "$(cmp -s changelog.md "$tmp/before.md" && echo identical || echo changed)"
+  assert_eq "changelog untouched" "identical" "$(cmp -s CHANGELOG.md "$tmp/before.md" && echo identical || echo changed)"
 }
 
 test_same_day_section_untouched() {
@@ -154,12 +154,12 @@ test_same_day_section_untouched() {
   commit "Added: First feature (#240)"
   bash "$SCRIPT_DIR/generate_changelog.sh" >/dev/null 2>&1
   commit "Added: Second feature (#241)"
-  cp changelog.md "$tmp/before.md"
+  cp CHANGELOG.md "$tmp/before.md"
 
   bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
   assert_eq "exit code" "0" "$?"
-  assert_eq "changelog untouched on same-day re-run" "identical" "$(cmp -s changelog.md "$tmp/before.md" && echo identical || echo changed)"
-  assert_not_contains "later entry not merged in" "Second feature" "$(cat changelog.md)"
+  assert_eq "changelog untouched on same-day re-run" "identical" "$(cmp -s CHANGELOG.md "$tmp/before.md" && echo identical || echo changed)"
+  assert_not_contains "later entry not merged in" "Second feature" "$(cat CHANGELOG.md)"
 }
 
 test_happy_path
