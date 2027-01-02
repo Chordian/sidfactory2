@@ -42,6 +42,7 @@ namespace Emulation
 		ASid* inASID,
 		USBSid* inUSBSID,
 		HardSID4U* inHardSID4U,
+		HardSID4U* inHardSIDUPlay,
 		FlightRecorder* inFlightRecorder)
 		: m_CPU(inCPU)
 		, m_Memory(pMemory)
@@ -49,6 +50,7 @@ namespace Emulation
 		, m_ASID(inASID)
 		, m_USBSID(inUSBSID)
 		, m_HardSID4U(inHardSID4U)
+		, m_HardSIDUPlay(inHardSIDUPlay)
 		, m_SIDRegisterFlightRecorder(inFlightRecorder)
 		, m_IsStarted(false)
 		, m_FeedCount(0)
@@ -138,6 +140,9 @@ namespace Emulation
 			if (m_HardSID4U != nullptr)
 				m_HardSID4U->Resync();
 
+			if (m_HardSIDUPlay != nullptr)
+				m_HardSIDUPlay->Resync();
+
 			m_IsStarted = true;
 		}
 	}
@@ -207,8 +212,8 @@ namespace Emulation
 
 		HardwareSID* hardware_sid = GetHardwareSID(device);
 
-		// if the USBSID-Pico board or HardSID 4U can not be opened, do not switch to it
-		if (device == OutputDevice::USBSID || device == OutputDevice::HARDSID4U)
+		// if the USBSID-Pico board or HardSID can not be opened, do not switch to it
+		if (device == OutputDevice::USBSID || device == OutputDevice::HARDSID4U || device == OutputDevice::HARDSIDUPLAY)
 		{
 			if (hardware_sid == nullptr || !hardware_sid->SetActive(true))
 				return;
@@ -231,7 +236,8 @@ namespace Emulation
 		Utility::Logging::instance().Info("OutputDevice set to %s",
 			m_OutputDevice == OutputDevice::ASID ? "ASID" :
 			m_OutputDevice == OutputDevice::USBSID ? "USBSID" :
-			m_OutputDevice == OutputDevice::HARDSID4U ? "HARDSID4U" : "RESID");
+			m_OutputDevice == OutputDevice::HARDSID4U ? "HARDSID4U" :
+			m_OutputDevice == OutputDevice::HARDSIDUPLAY ? "HARDSIDUPLAY" : "RESID");
 	}
 
 	HardwareSID* ExecutionHandler::GetHardwareSID(OutputDevice inDevice) const
@@ -240,8 +246,19 @@ namespace Emulation
 		{
 		case OutputDevice::USBSID:
 			return m_USBSID;
+		default:
+			return GetHardSID(inDevice);
+		}
+	}
+
+	HardSID4U* ExecutionHandler::GetHardSID(OutputDevice inDevice) const
+	{
+		switch (inDevice)
+		{
 		case OutputDevice::HARDSID4U:
 			return m_HardSID4U;
+		case OutputDevice::HARDSIDUPLAY:
+			return m_HardSIDUPlay;
 		default:
 			return nullptr;
 		}
@@ -376,6 +393,9 @@ namespace Emulation
 
 		if (m_HardSID4U != nullptr)
 			m_HardSID4U->SetPAL(inPALMode);
+
+		if (m_HardSIDUPlay != nullptr)
+			m_HardSIDUPlay->SetPAL(inPALMode);
 	}
 
 
@@ -425,6 +445,9 @@ namespace Emulation
 
 		if (m_HardSID4U != nullptr)
 			m_HardSID4U->SetSIDCount(sid_count);
+
+		if (m_HardSIDUPlay != nullptr)
+			m_HardSIDUPlay->SetSIDCount(sid_count);
 	}
 
 
@@ -1092,6 +1115,9 @@ namespace Emulation
 
 		if (m_HardSID4U != nullptr)
 			m_HardSID4U->SetPAL(m_SIDProxy->GetEnvironment() == SID_ENVIRONMENT_PAL);
+
+		if (m_HardSIDUPlay != nullptr)
+			m_HardSIDUPlay->SetPAL(m_SIDProxy->GetEnvironment() == SID_ENVIRONMENT_PAL);
 
 		if(m_OutputDevice == ExecutionHandler::OutputDevice::ASID && m_ASID != nullptr)
 		{

@@ -9,10 +9,25 @@ namespace Emulation
 	{
 		namespace
 		{
-			// A word on the wire is a data byte followed by a command byte. Commands below $80 write
-			// a register: socket in bit 5 and 6, register in bit 0 to 4
+			// A word on the wire is a data byte followed by a command byte. On a 4U commands below $80
+			// write a register: socket in bit 5 and 6, register in bit 0 to 4. On a UPlay a write is
+			// $80 with the register in bit 0 to 4
 			const uint8_t COMMAND_DELAY_LOW = 0xee;
 			const uint8_t COMMAND_DELAY_HIGH = 0xef;
+			const uint8_t COMMAND_UPLAY_WRITE = 0x80;
+
+			// Power and relay of the UPlay
+			const uint8_t COMMAND_UPLAY_POWER = 0xf0;		// Data: one of the values below
+			const uint8_t COMMAND_UPLAY_RELAY_1 = 0xa0;
+			const uint8_t COMMAND_UPLAY_RELAY_2 = 0xc0;
+			const uint8_t COMMAND_UPLAY_RELAY_OFF = 0x80;	// Ends the relay pulse, while the power is off
+			const uint8_t UPLAY_MUTE = 6;
+			const uint8_t UPLAY_POWER_OFF = 7;
+			const uint8_t UPLAY_POWER_ON = 4;				// With reset
+			const uint8_t UPLAY_UNMUTE = 2;					// Ends the reset as well
+
+			// Shortest delay in front of a control word
+			const unsigned int CONTROL_MIN_CYCLES = 6;
 
 
 			// Zeroes the registers, with all test bits set for a moment. Then waits until the envelopes are down.
@@ -54,6 +69,24 @@ namespace Emulation
 		}
 
 
+		unsigned int GetSocketCount(Model inModel)
+		{
+			return inModel == Model::UPlay ? 2 : SOCKET_COUNT;
+		}
+
+
+		unsigned int GetChipCount(Model inModel)
+		{
+			return inModel == Model::UPlay ? 1 : SOCKET_COUNT;
+		}
+
+
+		Builder::Builder(Model inModel)
+			: m_Model(inModel)
+		{
+		}
+
+
 		void Builder::Word(uint8_t inData, uint8_t inCommand)
 		{
 			m_Data.push_back(inData);
@@ -79,7 +112,15 @@ namespace Emulation
 
 		void Builder::Write(unsigned int inSocket, unsigned char inRegister, unsigned char inData)
 		{
-			Word(inData, static_cast<uint8_t>(((inSocket & 3) << 5) | (inRegister & 0x1f)));
+			const unsigned int address = m_Model == Model::UPlay ? COMMAND_UPLAY_WRITE : (inSocket & 3) << 5;
+
+			Word(inData, static_cast<uint8_t>(address | (inRegister & 0x1f)));
+		}
+
+
+		void Builder::Control(unsigned char inData, unsigned char inCommand)
+		{
+			Word(inData, inCommand);
 		}
 
 
@@ -140,8 +181,56 @@ namespace Emulation
 
 		void AddReset(Builder& ioBuilder)
 		{
-			for (unsigned int socket = 0; socket < SOCKET_COUNT; ++socket)
+			for (unsigned int socket = 0; socket < GetChipCount(ioBuilder.GetModel()); ++socket)
 				AddSocketReset(ioBuilder, socket);
+		}
+
+
+		void AddSelectSocket(Builder& ioBuilder, unsigned int inSocket)
+		{
+			if (ioBuilder.GetModel() != Model::UPlay)
+				return;
+
+			auto control = [&](unsigned int inDelay, uint8_t inData, uint8_t inCommand)
+			{
+				ioBuilder.Delay(inDelay);
+				ioBuilder.Control(inData, inCommand);
+			};
+
+			control(CONTROL_MIN_CYCLES, UPLAY_MUTE, COMMAND_UPLAY_POWER);
+			control(60000, UPLAY_POWER_OFF, COMMAND_UPLAY_POWER);
+			control(30000, 0, inSocket == 1 ? COMMAND_UPLAY_RELAY_2 : COMMAND_UPLAY_RELAY_1);
+			control(30000, 0, COMMAND_UPLAY_RELAY_OFF);
+			control(30000, UPLAY_POWER_ON, COMMAND_UPLAY_POWER);
+			control(60000, UPLAY_UNMUTE, COMMAND_UPLAY_POWER);
+		}
+
+
+		void AddPowerDown(Builder& ioBuilder)
+		{
+			if (ioBuilder.GetModel() != Model::UPlay)
+				return;
+
+			ioBuilder.Delay(5000);
+			ioBuilder.Control(UPLAY_MUTE, COMMAND_UPLAY_POWER);
+			ioBuilder.Delay(60000);
+			ioBuilder.Control(UPLAY_POWER_OFF, COMMAND_UPLAY_POWER);
+		}
+
+
+		Block MakeEmptyBlock()
+		{
+			Block block;
+
+			block.m_Data.reserve(BLOCK_SIZE);
+
+			while (block.m_Data.size() < BLOCK_SIZE)
+			{
+				block.m_Data.push_back(0x00);
+				block.m_Data.push_back(COMMAND_DELAY_LOW);
+			}
+
+			return block;
 		}
 
 

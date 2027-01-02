@@ -111,7 +111,12 @@ namespace Editor
 				output_device_string = "USBSID";
 			else if (outputDevice == Emulation::ExecutionHandler::OutputDevice::HARDSID4U)
 				output_device_string = "HardSID 4U";
-			m_TextSectionOutputDevice->SetText("Output: " + output_device_string);
+			else if (outputDevice == Emulation::ExecutionHandler::OutputDevice::HARDSIDUPLAY)
+				output_device_string = "HardSID UPlay";
+
+			// The section holds 18 characters, a long device name needs the short label
+			const std::string label = output_device_string.length() > 10 ? "Out: " : "Output: ";
+			m_TextSectionOutputDevice->SetText(label + output_device_string);
 			m_CachedOutputDevice = outputDevice;
 			m_NeedRefresh = true;
 		}

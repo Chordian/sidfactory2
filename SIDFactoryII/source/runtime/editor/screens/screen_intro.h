@@ -1,6 +1,7 @@
 #pragma once
 
 #include "screen_base.h"
+#include "runtime/execution/executionhandler.h"
 #include "foundation/graphics/image.h"
 #include "SDL.h"
 
@@ -12,7 +13,6 @@ class RtMidiOut;
 
 namespace Emulation
 {
-	class ExecutionHandler;
 	class HardSID4U;
 	class USBSid;
 }
@@ -50,11 +50,12 @@ namespace Editor
 		bool TryStartDialogForUSBSIDBoardSelection();
 		void StartDialogForSIDSelection();
 		void StartDialogForUSBSIDSIDSelection();
-		void StartDialogForHardSID4USIDSelection();
+		void StartDialogForHardSIDSelection(Emulation::ExecutionHandler::OutputDevice inDevice);
+		void StartDialogForDevice(Emulation::ExecutionHandler::OutputDevice inDevice);
 
 		// Play on the device that the SIDs were chosen for
 		void SwitchOutputToUSBSID();
-		void SwitchOutputToHardSID4U();
+		void SwitchOutputToHardSID(Emulation::ExecutionHandler::OutputDevice inDevice);
 
 		void PrintDeviceInfo();
 
@@ -66,6 +67,7 @@ namespace Editor
 		bool m_StartUSBSIDBoardSelection;
 		size_t m_USBSIDBoardCount;
 		bool m_HardSID4UConnected;
+		bool m_HardSIDUPlayConnected;
 
 		std::function<void(void)> m_ExitScreenCallback;
 		std::function<void(void)> m_ExitScreenToLoadCallback;
@@ -76,5 +78,6 @@ namespace Editor
 		Emulation::ExecutionHandler* m_ExecutionHandler;
 		Emulation::USBSid* m_USBSID;
 		Emulation::HardSID4U* m_HardSID4U;
+		Emulation::HardSID4U* m_HardSIDUPlay;
 	};
 }

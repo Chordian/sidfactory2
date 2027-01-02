@@ -18,7 +18,7 @@ struct libusb_device_handle;
 
 namespace Emulation
 {
-	// Native output to a HardSID 4U over USB
+	// Native output to a HardSID 4U or a HardSID UPlay over USB
 	//
 	// The execution handler asks FramesDue() how many frames to run, and passes the SID writes of each
 	// frame with the cycle they happen on. EndFrame() turns them into blocks of register writes and delays,
@@ -32,6 +32,9 @@ namespace Emulation
 	//
 	// The SIDs run at 1 MHz as well, so Write() converts the frequencies of the voices to the same pitch. The
 	// envelopes can not be converted, they are 1.5% faster than on a PAL C64 and 2.2% slower than on NTSC.
+	//
+	// A UPlay takes the same stream, but has one SID at a time: a relay connects one of its two sockets.
+	// Only the first SID of a tune plays on it.
 	class HardSID4U final : public HardwareSID
 	{
 	public:
@@ -42,7 +45,7 @@ namespace Emulation
 			Stalled			// The device stopped playing and needs a power cycle, the output is closed
 		};
 
-		HardSID4U();
+		explicit HardSID4U(HardSID4UStream::Model inModel = HardSID4UStream::Model::HardSID4U);
 		~HardSID4U();
 
 		HardSID4U(const HardSID4U&) = delete;
@@ -51,14 +54,18 @@ namespace Emulation
 		// Main thread: close the output after a failure
 		Event Update();
 
-		// Whether a HardSID 4U is connected. Only looks for it, other software can keep using it
-		static bool IsConnected();
+		HardSID4UStream::Model GetModel() const { return m_Model; }
+		const char* GetName() const;
+
+		// Whether a device of this model is connected. Only looks for it, other software can keep using it
+		static bool IsConnected(HardSID4UStream::Model inModel = HardSID4UStream::Model::HardSID4U);
 
 		// Why the last activation failed, empty if no device is attached
 		const std::string& GetOpenError() const { return m_OpenError; }
 
 		// The sockets to play on, 0 based. Entry n receives tune SID n modulo the SID count of the
-		// tune. No selection: the first sockets, one for every SID of the tune
+		// tune. No selection: the first sockets, one for every SID of the tune.
+		// A UPlay takes the first valid entry only, without one it uses the first socket
 		void SelectSockets(const std::vector<unsigned int>& inSockets);
 		std::vector<unsigned int> GetSocketsInUse() const;
 
@@ -97,6 +104,7 @@ namespace Emulation
 		bool FindDevice();
 		bool StartDevice();
 		bool ResetSockets();
+		bool IsUPlay() const { return m_Model == HardSID4UStream::Model::UPlay; }
 		void Close();
 		void ReleaseDevice();
 
@@ -114,8 +122,13 @@ namespace Emulation
 		void AddSilence(HardSID4UStream::Builder& ioBuilder) const;
 		void ResetFrequencies();
 		void QueueSilence();
+		void QueueSocketSwitch(unsigned int inSocket);
+		void QueueShutdown();
+		void QueueEmptyBlock();
 		void DropPendingBlocks();
 		void QueueBlocks(std::vector<HardSID4UStream::Block>&& inBlocks);
+
+		const HardSID4UStream::Model m_Model;
 
 		// Owned by the main thread while no device thread runs, else by the device thread
 		libusb_context* m_Context;
@@ -136,6 +149,7 @@ namespace Emulation
 		unsigned int m_SIDCount;
 		bool m_PAL;
 		unsigned int m_LeadTimeMs;
+		unsigned int m_ConnectedSocket;		// Socket the relay of a UPlay connects, once the queue is played
 
 		// Frame being built
 		HardSID4UStream::Builder m_Builder;

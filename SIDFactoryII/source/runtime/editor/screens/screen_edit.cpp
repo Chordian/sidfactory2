@@ -399,7 +399,8 @@ namespace Editor
 		m_ComponentsManager->Update(inDeltaTick, m_CPUMemory);
 
 		UpdateUSBSID();
-		UpdateHardSID4U();
+		UpdateHardSID(m_ExecutionHandler->GetHardSID(ExecutionHandler::OutputDevice::HARDSID4U));
+		UpdateHardSID(m_ExecutionHandler->GetHardSID(ExecutionHandler::OutputDevice::HARDSIDUPLAY));
 
 		// Update play timer
 		const bool is_playing = m_DriverState.GetPlayState() == Editor::DriverState::PlayState::Playing;
@@ -629,7 +630,8 @@ namespace Editor
 			ExecutionHandler::OutputDevice::RESID,
 			ExecutionHandler::OutputDevice::ASID,
 			ExecutionHandler::OutputDevice::USBSID,
-			ExecutionHandler::OutputDevice::HARDSID4U
+			ExecutionHandler::OutputDevice::HARDSID4U,
+			ExecutionHandler::OutputDevice::HARDSIDUPLAY
 		};
 		const int device_count = static_cast<int>(sizeof(device_order) / sizeof(device_order[0]));
 
@@ -646,7 +648,7 @@ namespace Editor
 		m_USBSIDAutoFallback = false;
 
 		// Do not leave the SIDs in use on display for another output
-		if (current_device == ExecutionHandler::OutputDevice::HARDSID4U || current_device == ExecutionHandler::OutputDevice::USBSID)
+		if (m_ExecutionHandler->GetHardSID(current_device) != nullptr || current_device == ExecutionHandler::OutputDevice::USBSID)
 			m_StatusBar->SetText("", 1, false);
 
 		// Step to the first following device that accepts the switch, reSID always does
@@ -661,9 +663,9 @@ namespace Editor
 				break;
 
 			// A HardSID that is attached but does not work needs a hand of the user
-			if (device == ExecutionHandler::OutputDevice::HARDSID4U && m_ExecutionHandler->GetHardSID4U() != nullptr)
+			if (const Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID(device))
 			{
-				const std::string& open_error = m_ExecutionHandler->GetHardSID4U()->GetOpenError();
+				const std::string& open_error = hardsid->GetOpenError();
 
 				// Replaces a message that is still on display
 				if (!open_error.empty())
@@ -723,34 +725,44 @@ namespace Editor
 	}
 
 
-	void ScreenEdit::UpdateHardSID4U()
+	void ScreenEdit::UpdateHardSID(Emulation::HardSID4U* inHardSID)
 	{
-		Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID4U();
-
-		if (hardsid == nullptr)
+		if (inHardSID == nullptr)
 			return;
 
-		const Emulation::HardSID4U::Event event = hardsid->Update();
+		const Emulation::HardSID4U::Event event = inHardSID->Update();
 
 		if (event == Emulation::HardSID4U::Event::None)
+			return;
+
+		// Leave another output alone
+		if (m_ExecutionHandler->GetHardSID(m_ExecutionHandler->GetOutputDevice()) != inHardSID)
 			return;
 
 		if (IsPlaying())
 			DoStop();
 
 		m_ExecutionHandler->SetOutputDevice(ExecutionHandler::OutputDevice::RESID);
+
+		std::string text = " " + std::string(inHardSID->GetName());
+
+		if (event == Emulation::HardSID4U::Event::Lost)
+			text += " disconnected, output set to reSID";
+		else if (inHardSID->GetModel() == Emulation::HardSID4UStream::Model::UPlay)
+			text += " stopped, unplug and replug it";
+		else
+			text += " stopped, switch it off and on";
+
 		// Replaces the SIDs in use, if these are still on display
-		m_StatusBar->SetText(event == Emulation::HardSID4U::Event::Lost
-			? " HardSID 4U disconnected, output set to reSID"
-			: " HardSID 4U stopped, switch it off and on", 5000, false);
+		m_StatusBar->SetText(text, 5000, false);
 	}
 
 
 	// The SID selection of the output in use, that of the USBSID-Pico for all other outputs
 	void ScreenEdit::DoSIDSelectionDialog()
 	{
-		if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::HARDSID4U)
-			DoHardSID4UDialog();
+		if (m_ExecutionHandler->GetHardSID(m_ExecutionHandler->GetOutputDevice()) != nullptr)
+			DoHardSIDDialog();
 		else
 			DoUSBSIDDialog();
 	}
@@ -763,9 +775,9 @@ namespace Editor
 		std::vector<int> sids;
 		int board_count = 1;
 
-		if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::HARDSID4U)
+		if (const Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID(m_ExecutionHandler->GetOutputDevice()))
 		{
-			for (const unsigned int socket : m_ExecutionHandler->GetHardSID4U()->GetSocketsInUse())
+			for (const unsigned int socket : hardsid->GetSocketsInUse())
 				sids.push_back(static_cast<int>(socket) + 1);
 		}
 		else if (m_ExecutionHandler->GetOutputDevice() == ExecutionHandler::OutputDevice::USBSID)
@@ -805,14 +817,14 @@ namespace Editor
 	}
 
 
-	void ScreenEdit::DoHardSID4UDialog()
+	void ScreenEdit::DoHardSIDDialog()
 	{
-		Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID4U();
+		Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID(m_ExecutionHandler->GetOutputDevice());
 
 		if (hardsid == nullptr || m_ComponentsManager->IsDisplayingDialog())
 			return;
 
-		m_ComponentsManager->StartDialog(DialogMultiSelection::CreateForHardSID4U(hardsid, [this]() { ShowSIDsInUse(); }));
+		m_ComponentsManager->StartDialog(DialogMultiSelection::CreateForHardSID(hardsid, [this]() { ShowSIDsInUse(); }));
 	}
 
 

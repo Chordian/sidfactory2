@@ -45,12 +45,14 @@ namespace Editor
 		, m_RtMidiOut(inRtMidiOut)
 		, m_ExecutionHandler(inExecutionHandler)
 		, m_USBSID(inExecutionHandler->GetUSBSID())
-		, m_HardSID4U(inExecutionHandler->GetHardSID4U())
+		, m_HardSID4U(inExecutionHandler->GetHardSID(OutputDevice::HARDSID4U))
+		, m_HardSIDUPlay(inExecutionHandler->GetHardSID(OutputDevice::HARDSIDUPLAY))
 		, m_AddMidiPortSelectionOption(false)
 		, m_AddUSBSIDBoardSelectionOption(false)
 		, m_StartUSBSIDBoardSelection(false)
 		, m_USBSIDBoardCount(0)
 		, m_HardSID4UConnected(false)
+		, m_HardSIDUPlayConnected(false)
 	{
 	}
 
@@ -66,7 +68,8 @@ namespace Editor
 		m_AddUSBSIDBoardSelectionOption = m_USBSIDBoardCount > 1;
 		m_StartUSBSIDBoardSelection = m_USBSID != nullptr && m_USBSID->IsBoardSelectionRequired();
 
-		m_HardSID4UConnected = m_HardSID4U != nullptr && Emulation::HardSID4U::IsConnected();
+		m_HardSID4UConnected = m_HardSID4U != nullptr && Emulation::HardSID4U::IsConnected(Emulation::HardSID4UStream::Model::HardSID4U);
+		m_HardSIDUPlayConnected = m_HardSIDUPlay != nullptr && Emulation::HardSID4U::IsConnected(Emulation::HardSID4UStream::Model::UPlay);
 
 		// Build string
 #ifdef _BUILD_NR
@@ -185,7 +188,7 @@ namespace Editor
 
 			return true;
 		}
-		if (inKeyEvent == SDLK_F3 && (m_USBSIDBoardCount > 0 || m_HardSID4UConnected))
+		if (inKeyEvent == SDLK_F3 && (m_USBSIDBoardCount > 0 || m_HardSID4UConnected || m_HardSIDUPlayConnected))
 		{
 			StartDialogForSIDSelection();
 
@@ -295,46 +298,71 @@ namespace Editor
 	}
 
 
-	// Of both devices, the user first chooses which one to play on
+	// With more than one kind of device, the user first chooses which one to play on
 	void ScreenIntro::StartDialogForSIDSelection()
 	{
 		// The editor does this as well. Needed here to mark one SID of the device for every SID of the tune
 		if (m_DriverInfo->IsValid())
 			m_ExecutionHandler->SetSIDCount((m_DriverInfo->GetMusicData().m_TrackCount + 2) / 3);
 
-		if (m_USBSIDBoardCount == 0)
+		std::vector<std::string> names;
+		std::vector<OutputDevice> devices;
+
+		const auto AddDevice = [&](const std::string& inName, OutputDevice inDevice)
 		{
-			StartDialogForHardSID4USIDSelection();
+			names.push_back(inName);
+			devices.push_back(inDevice);
+		};
+
+		if (m_USBSIDBoardCount > 0)
+			AddDevice("USBSID-Pico", OutputDevice::USBSID);
+		if (m_HardSID4UConnected)
+			AddDevice(m_HardSID4U->GetName(), OutputDevice::HARDSID4U);
+		if (m_HardSIDUPlayConnected)
+			AddDevice(m_HardSIDUPlay->GetName(), OutputDevice::HARDSIDUPLAY);
+
+		if (devices.empty())
+			return;
+
+		if (devices.size() == 1)
+		{
+			StartDialogForDevice(devices.front());
 			return;
 		}
 
-		if (!m_HardSID4UConnected)
-		{
-			StartDialogForUSBSIDSIDSelection();
-			return;
-		}
+		int device_in_use = 0;
 
-		const std::vector<std::string> devices = { "USBSID-Pico", "HardSID 4U" };
-		const bool hardsid_in_use = m_ExecutionHandler->GetOutputDevice() == OutputDevice::HARDSID4U;
+		for (size_t i = 0; i < devices.size(); ++i)
+		{
+			if (devices[i] == m_ExecutionHandler->GetOutputDevice())
+				device_in_use = static_cast<int>(i);
+		}
 
 		m_ComponentsManager->StartDialog(
 			std::make_shared<DialogSelectionList>
 			(
 				60,
-				static_cast<int>(devices.size()) + 3,
-				hardsid_in_use ? 1 : 0,
+				static_cast<int>(names.size()) + 3,
+				device_in_use,
 				"Select the device to play on!",
-				devices,
-				[this](const unsigned int inSelectionIndex)
+				names,
+				[this, devices](const unsigned int inSelectionIndex)
 				{
-					if (inSelectionIndex == 0)
-						StartDialogForUSBSIDSIDSelection();
-					else
-						StartDialogForHardSID4USIDSelection();
+					if (inSelectionIndex < devices.size())
+						StartDialogForDevice(devices[inSelectionIndex]);
 				},
 				[]() {}
 			)
 		);
+	}
+
+
+	void ScreenIntro::StartDialogForDevice(OutputDevice inDevice)
+	{
+		if (inDevice == OutputDevice::USBSID)
+			StartDialogForUSBSIDSIDSelection();
+		else
+			StartDialogForHardSIDSelection(inDevice);
 	}
 
 
@@ -389,9 +417,9 @@ namespace Editor
 	}
 
 
-	void ScreenIntro::StartDialogForHardSID4USIDSelection()
+	void ScreenIntro::StartDialogForHardSIDSelection(OutputDevice inDevice)
 	{
-		m_ComponentsManager->StartDialog(DialogMultiSelection::CreateForHardSID4U(m_HardSID4U, [this]() { SwitchOutputToHardSID4U(); }));
+		m_ComponentsManager->StartDialog(DialogMultiSelection::CreateForHardSID(m_ExecutionHandler->GetHardSID(inDevice), [this, inDevice]() { SwitchOutputToHardSID(inDevice); }));
 	}
 
 
@@ -405,16 +433,18 @@ namespace Editor
 	}
 
 
-	void ScreenIntro::SwitchOutputToHardSID4U()
+	void ScreenIntro::SwitchOutputToHardSID(OutputDevice inDevice)
 	{
-		m_ExecutionHandler->SetOutputDevice(OutputDevice::HARDSID4U);
+		m_ExecutionHandler->SetOutputDevice(inDevice);
 		PrintDeviceInfo();
 
-		if (m_ExecutionHandler->GetOutputDevice() != OutputDevice::HARDSID4U)
+		if (m_ExecutionHandler->GetOutputDevice() != inDevice)
 		{
-			const std::string& open_error = m_HardSID4U->GetOpenError();
+			const Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID(inDevice);
+			const std::string name = hardsid->GetName();
+			const std::string& open_error = hardsid->GetOpenError();
 
-			m_ComponentsManager->StartDialog(std::make_shared<DialogMessage>("HardSID 4U", open_error.empty() ? "No HardSID 4U found!" : open_error, 60, true, []() {}));
+			m_ComponentsManager->StartDialog(std::make_shared<DialogMessage>(name, open_error.empty() ? "No " + name + " found!" : open_error, 60, true, []() {}));
 		}
 	}
 
@@ -426,16 +456,30 @@ namespace Editor
 
 		if (output_device == OutputDevice::USBSID)
 			text = "Output set to USBSID-Pico, press F3 to change!";
-		else if (output_device == OutputDevice::HARDSID4U)
-			text = "Output set to HardSID 4U, press F3 to change!";
-		else if (m_AddUSBSIDBoardSelectionOption)
-			text = std::to_string(m_USBSIDBoardCount) + " USBSID-Pico boards" + (m_HardSID4UConnected ? " and HardSID 4U" : "") + " detected, press F2 to choose board(s) or F3 to choose SID(s)!";
-		else if (m_USBSIDBoardCount > 0 && m_HardSID4UConnected)
-			text = "USBSID-Pico and HardSID 4U detected, press F3 to choose SID(s)!";
-		else if (m_USBSIDBoardCount > 0)
-			text = "USBSID-Pico detected, press F3 to choose SID(s)!";
-		else if (m_HardSID4UConnected)
-			text = "HardSID 4U detected, press F3 to choose SID(s)!";
+		else if (const Emulation::HardSID4U* hardsid = m_ExecutionHandler->GetHardSID(output_device))
+			text = "Output set to " + std::string(hardsid->GetName()) + ", press F3 to change!";
+		else
+		{
+			std::vector<std::string> names;
+
+			if (m_AddUSBSIDBoardSelectionOption)
+				names.push_back(std::to_string(m_USBSIDBoardCount) + " USBSID-Pico boards");
+			else if (m_USBSIDBoardCount > 0)
+				names.push_back("USBSID-Pico");
+			if (m_HardSID4UConnected)
+				names.push_back(m_HardSID4U->GetName());
+			if (m_HardSIDUPlayConnected)
+				names.push_back(m_HardSIDUPlay->GetName());
+
+			// "A", "A and B" or "A, B and C"
+			for (size_t i = 0; i < names.size(); ++i)
+				text += (i == 0 ? "" : (i + 1 == names.size() ? " and " : ", ")) + names[i];
+
+			if (m_AddUSBSIDBoardSelectionOption)
+				text += " detected, press F2 to choose board(s) or F3 to choose SID(s)!";
+			else if (!names.empty())
+				text += " detected, press F3 to choose SID(s)!";
+		}
 
 		// The screen is designed for a 16 pixel high font
 		const int y = 42 * (16 / m_Viewport->GetFont().height);

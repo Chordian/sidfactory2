@@ -45,6 +45,7 @@ Install it once with [Zadig](https://zadig.akeo.ie): Options, List All Devices, 
 "USBSID-Pico Data", select WinUSB and press Install Driver (or Replace Driver). HardSID 4U output
 needs the WinUSB driver on the HardSID (USB ID 6581:8580), installed the same way. It replaces
 HardSID's own driver, so other HardSID software may not find the device until that driver is restored.
+HardSID UPlay output needs the same for USB ID 6581:8581.
 
 ### macOS
 
@@ -141,6 +142,8 @@ HardSID 4U output needs the same for its USB device, for example with this rule 
 
     SUBSYSTEM=="usb", ATTRS{idVendor}=="6581", ATTRS{idProduct}=="8580", MODE="0660", TAG+="uaccess"
 
+For a HardSID UPlay, add the same line with `ATTRS{idProduct}=="8581"`.
+
 ## External dependencies
 
 ### PicoPNG
@@ -185,6 +188,8 @@ the command stream, `hardsid4u` drives the device from a thread of its own.
 - Never pad a block with `$ffff`: it is an escape prefix that makes the device stop playing after a
   while. Its status still looks healthy then, only switching it off and on helps. The output
   detects this by the speed at which the device takes the stream.
+- A HardSID UPlay (USB ID 6581:8581) uses the same code with its own `Model`. It plays on one of its two
+  sockets at a time, `Playback.HardSIDUPlay.Socket` and `Playback.HardSIDUPlay.LeadTime` configure it.
 - `tools/hardsid4u-sim` simulates the device, for a test and for running the editor without one.
 
 ### Multi SID drivers

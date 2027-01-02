@@ -55,6 +55,7 @@ release](https://img.shields.io/github/commits-since/chordian/sidfactory2/releas
   hardware SIDs.
 - Added: Native HardSID 4U output over USB. (Thanks to Jonas Thulin for
   [reverse engineering the protocol](https://github.com/pjthulin/hardsid4u))
+- Added: Native HardSID UPlay output over USB, on one of its two SIDs at a time
 - Added: Choose the SIDs to play on with F3 in the startup screen or Alt-Shift-O
   in the editor, and the USBSID-Pico boards with F2 in the startup screen
 - Added: If a USBSID-Pico is disconnected, the output changes to reSID until the
@@ -63,6 +64,8 @@ release](https://img.shields.io/github/commits-since/chordian/sidfactory2/releas
   `Playback.USBSID.AllSIDs` and `Playback.USBSID.LeadTime`
 - Added: Config options `Playback.HardSID4U.Sockets` and
   `Playback.HardSID4U.LeadTime`
+- Added: Config options `Playback.HardSIDUPlay.Socket` and
+  `Playback.HardSIDUPlay.LeadTime`
 - Added: Drivers for 2, 3 and 4 SIDs, based on driver 11.05:
   `sf2driver11_05_2sid.prg`, `sf2driver11_05_3sid.prg` and
   `sf2driver11_05_4sid.prg`. The SIDs are at $D400, $D420, $D440 and $D460. They
