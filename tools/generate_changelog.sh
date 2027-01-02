@@ -17,27 +17,29 @@ fi
 entries=$(git log "$tag"..HEAD --pretty=%s | grep -E '^(Added|Changed|Fixed|Removed): ' || true)
 
 section=""
-count=0
 for category in Added Changed Fixed Removed; do
   lines=$(sed -n "s/^$category: /- $category: /p" <<<"$entries" | sed -E "s|\(#([0-9]+)\)|[#\1]($REPO_URL/pull/\1)|g")
   if [ -n "$lines" ]; then
     section+="$lines"$'\n'
-    count+=$(sed -n "s/^$category: /-/p" <<<"$entries" | wc -l)
   fi
 done
 
+count=$(grep -c '' <<<"$entries")
 if [ "$count" -eq 0 ]; then
   echo "error: no changelog entries since $tag" >&2
   exit 1
 fi
 
-section=$'\n'"### Build $(date +%Y%m%d)"$'\n\n'"$section"
+section="### Build $(date +%Y%m%d)"$'\n\n'"$section"
 
 if [ -f changelog.md ]; then
-  awk -v sec="$section" 'BEGIN { done = 0 } /^### Build / && !done { print sec; done = 1 } { print } END { if (!done) printf "%s", sec }' changelog.md > changelog.md.tmp
+  section_file=$(mktemp)
+  printf '%s' "$section" > "$section_file"
+  awk '/^### Build / && !done { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\""); print ""; done = 1 } { print; prev = $0 } END { if (!done) { if (prev !~ /^$/) print ""; system("cat \"'"$section_file"'\"") } }' changelog.md > changelog.md.tmp
+  rm -f "$section_file"
   mv changelog.md.tmp changelog.md
 else
-  printf '# Changelog\n%s' "$section" > changelog.md
+  printf '# Changelog\n\n%s' "$section" > changelog.md
 fi
 
 echo "Added $count entries to changelog.md"

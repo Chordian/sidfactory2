@@ -88,5 +88,42 @@ test_happy_path() {
   assert_eq "group order" "yes" "$([ -n "$added" ] && { [ -z "$changed" ] || [ "$added" -lt "$changed" ]; } && { [ -z "$fixed" ] || [ "$added" -lt "$fixed" ]; } && echo yes || echo no)"
 }
 
+test_insert_before_existing_build_section() {
+  fixture
+  commit "Added: Old-style entry (#230)"
+  git tag release-20260314
+  commit "Added: New feature (#240)"
+  printf '# Changelog\n\n### Build 20260314\n\n- Added: Old\n' > changelog.md
+
+  bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
+  assert_eq "exit code" "0" "$?"
+
+  local content order
+  content="$(cat changelog.md)"
+  order=$(grep -n '^# Changelog\|^### Build' changelog.md | cut -d: -f2- | tr '\n' '|')
+  assert_eq "new section between title and old build section" "# Changelog|### Build $(date +%Y%m%d)|### Build 20260314|" "$order"
+  assert_contains "old entry kept" "- Added: Old" "$content"
+  assert_eq "blank line before existing build section" "yes" "$(awk '/^- Added: New feature/ { getline nxt; exit (nxt == "" ? 0 : 1) }' changelog.md && echo yes || echo no)"
+}
+
+test_append_when_no_build_section() {
+  fixture
+  commit "Initial"
+  git tag release-20260314
+  commit "Added: New feature (#240)"
+  printf '# Changelog\n\nSome intro text.\n' > changelog.md
+
+  bash "$SCRIPT_DIR/generate_changelog.sh" >"$tmp/out.log" 2>"$tmp/err.log"
+  assert_eq "exit code" "0" "$?"
+
+  local content order
+  content="$(cat changelog.md)"
+  order=$(grep -n '^# Changelog\|^### Build' changelog.md | cut -d: -f2- | tr '\n' '|')
+  assert_eq "section appended after intro" "# Changelog|### Build $(date +%Y%m%d)|" "$order"
+  assert_contains "intro kept" "Some intro text." "$content"
+}
+
 test_happy_path
+test_insert_before_existing_build_section
+test_append_when_no_build_section
 summary
